@@ -1,0 +1,131 @@
+import json
+from typing import Annotated, Optional
+
+import httpx
+import typer
+
+app = typer.Typer(help="Joplin Note Creator CLI")
+notes_app = typer.Typer(help="Note management commands")
+config_app = typer.Typer(help="Configuration commands")
+
+app.add_typer(notes_app, name="notes")
+app.add_typer(config_app, name="config")
+
+DEFAULT_BASE_URL = "http://localhost:8000"
+
+
+def _make_client(base_url: str) -> httpx.Client:
+    return httpx.Client(base_url=base_url)
+
+
+def _print_json(data: dict | list) -> None:
+    typer.echo(json.dumps(data, indent=2))
+
+
+def _handle_request(response: httpx.Response) -> dict | list:
+    response.raise_for_status()
+    return response.json()
+
+
+@app.callback(invoke_without_command=True)
+def main(
+    ctx: typer.Context,
+    base_url: Annotated[
+        str,
+        typer.Option(envvar="APP_BASE_URL", help="Base URL of the API server"),
+    ] = DEFAULT_BASE_URL,
+) -> None:
+    ctx.ensure_object(dict)
+    ctx.obj["base_url"] = base_url
+
+
+@app.command()
+def process(ctx: typer.Context) -> None:
+    """Trigger processing of all pending notes."""
+    base_url = ctx.obj["base_url"]
+    with _make_client(base_url) as client:
+        try:
+            response = client.request("POST", "/process")
+            data = _handle_request(response)
+        except httpx.HTTPStatusError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1)
+    _print_json(data)
+
+
+@notes_app.callback(invoke_without_command=True)
+def notes_callback(ctx: typer.Context) -> None:
+    ctx.ensure_object(dict)
+    if ctx.parent:
+        ctx.obj["base_url"] = ctx.parent.obj.get("base_url", "http://localhost:8000")
+
+
+@notes_app.command("pending")
+def notes_pending(ctx: typer.Context) -> None:
+    """List pending notes (tagged for fabric processing)."""
+    base_url = ctx.obj["base_url"]
+    with _make_client(base_url) as client:
+        try:
+            response = client.request("GET", "/notes/pending")
+            data = _handle_request(response)
+        except httpx.HTTPStatusError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1)
+    for note in data:
+        typer.echo(note["title"])
+
+
+@notes_app.command("processed")
+def notes_processed(ctx: typer.Context) -> None:
+    """List processed notes (tagged with fabric output)."""
+    base_url = ctx.obj["base_url"]
+    with _make_client(base_url) as client:
+        try:
+            response = client.request("GET", "/notes/processed")
+            data = _handle_request(response)
+        except httpx.HTTPStatusError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1)
+    for note in data:
+        typer.echo(note["title"])
+
+
+@config_app.callback(invoke_without_command=True)
+def config_callback(ctx: typer.Context) -> None:
+    ctx.ensure_object(dict)
+    if ctx.parent:
+        ctx.obj["base_url"] = ctx.parent.obj.get("base_url", "http://localhost:8000")
+
+
+@config_app.command("show")
+def config_show(ctx: typer.Context) -> None:
+    """Show current application configuration."""
+    base_url = ctx.obj["base_url"]
+    with _make_client(base_url) as client:
+        try:
+            response = client.request("GET", "/config")
+            data = _handle_request(response)
+        except httpx.HTTPStatusError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1)
+    _print_json(data)
+
+
+@config_app.command("set")
+def config_set(
+    ctx: typer.Context,
+    model: Annotated[Optional[str], typer.Option("--model", help="LLM model name")] = None,
+) -> None:
+    """Update application configuration."""
+    base_url = ctx.obj["base_url"]
+    patch: dict = {}
+    if model is not None:
+        patch["model"] = model
+    with _make_client(base_url) as client:
+        try:
+            response = client.request("PATCH", "/config", json=patch)
+            data = _handle_request(response)
+        except httpx.HTTPStatusError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1)
+    _print_json(data)
