@@ -1,0 +1,141 @@
+from datetime import datetime, timezone
+import pytest
+from src.domain.model.note import Note, Tag
+from src.domain.model.result import LlmResult
+from src.domain.services.note_processor import NoteProcessor
+from tests.stubs.note_repository import InMemoryNoteRepository
+from tests.stubs.content_extractor import StubContentExtractor
+from tests.stubs.llm_runner import StubLlmRunner
+
+NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+
+def make_note(note_id: str, body: str, tag_title: str) -> Note:
+    tag = Tag(id=f"tag-{note_id}", title=tag_title)
+    return Note(
+        id=note_id,
+        title=f"Note {note_id}",
+        body=body,
+        folder_id="f-001",
+        tags=[tag],
+        created_time=NOW,
+        updated_time=NOW,
+    )
+
+
+def make_processor(notes, extractor_responses=None, llm_result=None, extractor_error=None, llm_error=None):
+    repo = InMemoryNoteRepository(notes)
+    extractor = StubContentExtractor(responses=extractor_responses, error=extractor_error)
+    runner = StubLlmRunner(result=llm_result, error=llm_error)
+    return NoteProcessor(note_repository=repo, content_extractor=extractor, llm_runner=runner), repo
+
+
+def test_web_page_note_is_successfully_enriched():
+    url = "https://example.com/article"
+    note = make_note("n-001", url, "fabric_summarize")
+    llm_result = LlmResult(content="Summary of article", model_name="llama3")
+    processor, repo = make_processor(
+        notes=[note],
+        extractor_responses={url: "Article full text..."},
+        llm_result=llm_result,
+    )
+
+    result = processor.process_all()
+
+    enriched = repo.get("n-001")
+    assert enriched.body == "Summary of article"
+    tag_titles = {t.title for t in enriched.tags}
+    assert "generated-with-fabric-summarize" in tag_titles
+    assert "fabric-model_llama3" in tag_titles
+    assert "to_read" in tag_titles
+    assert "fabric_summarize" not in tag_titles
+    assert result.processed == ["n-001"]
+    assert result.failed == []
+
+
+def test_youtube_note_is_successfully_enriched():
+    url = "https://youtube.com/watch?v=abc"
+    note = make_note("n-001", url, "fabric_youtube_summary")
+    llm_result = LlmResult(content="Summary of video", model_name="llama3")
+    processor, repo = make_processor(
+        notes=[note],
+        extractor_responses={url: "Video transcript..."},
+        llm_result=llm_result,
+    )
+
+    result = processor.process_all()
+
+    enriched = repo.get("n-001")
+    assert enriched.body == "Summary of video"
+    tag_titles = {t.title for t in enriched.tags}
+    assert "generated-with-fabric-youtube_summary" in tag_titles
+    assert "fabric_youtube_summary" not in tag_titles
+    assert result.processed == ["n-001"]
+
+
+def test_failure_on_one_note_does_not_prevent_others():
+    url_ok = "https://example.com/article"
+    note_ok = make_note("n-002", url_ok, "fabric_summarize")
+    note_fail = make_note("n-001", "https://youtube.com/watch?v=abc", "fabric_youtube_summary")
+    llm_result = LlmResult(content="Summary", model_name="llama3")
+
+    repo = InMemoryNoteRepository([note_fail, note_ok])
+
+    class FailForYoutube(StubContentExtractor):
+        def extract(self, url: str) -> str:
+            if "youtube" in url:
+                raise RuntimeError("Transcript unavailable")
+            return super().extract(url)
+
+    processor = NoteProcessor(
+        note_repository=repo,
+        content_extractor=FailForYoutube(responses={url_ok: "Article text..."}),
+        llm_runner=StubLlmRunner(result=llm_result),
+    )
+
+    result = processor.process_all()
+
+    assert "n-002" in result.processed
+    assert len(result.failed) == 1
+    assert result.failed[0].note_id == "n-001"
+    assert "Transcript unavailable" in result.failed[0].reason
+    unchanged = repo.get("n-001")
+    assert any(t.title == "fabric_youtube_summary" for t in unchanged.tags)
+
+
+def test_llm_failure_leaves_note_unchanged_for_retry():
+    url = "https://example.com/article"
+    note = make_note("n-001", url, "fabric_summarize")
+    processor, repo = make_processor(
+        notes=[note],
+        extractor_responses={url: "Article text..."},
+        llm_error=RuntimeError("LLM timeout"),
+    )
+
+    result = processor.process_all()
+
+    unchanged = repo.get("n-001")
+    assert unchanged.body == url
+    assert any(t.title == "fabric_summarize" for t in unchanged.tags)
+    assert result.processed == []
+    assert len(result.failed) == 1
+    assert "LLM timeout" in result.failed[0].reason
+
+
+def test_note_without_fabric_tag_is_ignored():
+    note = make_note("n-001", "https://example.com", "to_read")
+    processor, repo = make_processor(notes=[note])
+
+    result = processor.process_all()
+
+    assert result.processed == []
+    assert result.failed == []
+
+
+def test_empty_repository_returns_empty_result():
+    processor, _ = make_processor(notes=[])
+
+    result = processor.process_all()
+
+    assert result.processed == []
+    assert result.failed == []
