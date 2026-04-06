@@ -14,6 +14,19 @@ A Python application that bridges Joplin and fabric-ai. The user clips URLs into
 
 ---
 
+## Prerequisites
+
+The following must be in place on the local machine for the application to function:
+
+| Requirement | Details |
+|-------------|---------|
+| **Joplin desktop app** | Running locally with the Web Clipper plugin enabled and an API token configured |
+| **fabric CLI** | Installed and available on `PATH` |
+| **fabric LLM backend** | A backend LLM configured in fabric (e.g. Ollama running locally, or an API key for OpenAI/Anthropic set in fabric's config) |
+| **Python** | Managed via `uv` |
+
+---
+
 ## Bounded Context
 
 This application operates within a single bounded context: **Note Enrichment**. The following vocabulary is used consistently throughout the codebase, tests, and documentation.
