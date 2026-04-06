@@ -27,6 +27,6 @@ def patch_config(patch: ConfigPatch) -> AppConfig:
             from src.adapters.fabric.llm_runner import FabricLlmRunner
             from src.container import container
             container.llm_runner.override(providers.Factory(FabricLlmRunner, model=patch.model))
-        except Exception:
+        except ImportError:
             pass
     return _current_config()

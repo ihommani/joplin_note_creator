@@ -31,9 +31,9 @@ def stub_runner():
 
 @pytest.fixture
 def api_client(stub_repo, stub_extractor, stub_runner):
-    container.note_repository.override(providers.Object(stub_repo))
-    container.content_extractor.override(providers.Object(stub_extractor))
-    container.llm_runner.override(providers.Object(stub_runner))
+    container.note_repository.override(providers.Singleton(lambda: stub_repo))
+    container.content_extractor.override(providers.Singleton(lambda: stub_extractor))
+    container.llm_runner.override(providers.Factory(lambda: stub_runner))
     with TestClient(create_app()) as client:
         yield client
     container.note_repository.reset_override()

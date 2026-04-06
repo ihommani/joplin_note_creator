@@ -23,9 +23,9 @@ def notes_client():
         make_note("n-002", "generated-with-fabric-summarize"),
         make_note("n-003", "to_read"),
     ])
-    container.note_repository.override(providers.Object(repo))
-    container.content_extractor.override(providers.Object(StubContentExtractor()))
-    container.llm_runner.override(providers.Object(StubLlmRunner()))
+    container.note_repository.override(providers.Singleton(lambda: repo))
+    container.content_extractor.override(providers.Singleton(lambda: StubContentExtractor()))
+    container.llm_runner.override(providers.Factory(lambda: StubLlmRunner()))
     with TestClient(create_app()) as client:
         yield client
     container.note_repository.reset_override()
