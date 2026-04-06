@@ -3,25 +3,25 @@ import os
 import httpx
 import streamlit as st
 
-BASE_URL = os.environ.get("APP_BASE_URL", "http://localhost:8000")
+BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:8000")
 
 
 def fetch_pending_notes() -> list[dict]:
-    with httpx.Client(base_url=BASE_URL) as client:
+    with httpx.Client(base_url=BASE_URL, timeout=10.0) as client:
         response = client.get("/notes/pending")
         response.raise_for_status()
         return response.json()
 
 
 def fetch_processed_notes() -> list[dict]:
-    with httpx.Client(base_url=BASE_URL) as client:
+    with httpx.Client(base_url=BASE_URL, timeout=10.0) as client:
         response = client.get("/notes/processed")
         response.raise_for_status()
         return response.json()
 
 
 def trigger_processing() -> dict:
-    with httpx.Client(base_url=BASE_URL) as client:
+    with httpx.Client(base_url=BASE_URL, timeout=120.0) as client:
         response = client.post("/process")
         response.raise_for_status()
         return response.json()
