@@ -1,0 +1,40 @@
+import pytest
+from pydantic import ValidationError
+from src.domain.model.config import AppConfig
+
+
+def test_config_loads_required_fields(monkeypatch):
+    monkeypatch.setenv("APP_MODEL", "llama3")
+    monkeypatch.setenv("APP_JOPLIN_TOKEN", "secret-token")
+    config = AppConfig()
+    assert config.model == "llama3"
+    assert config.joplin_token == "secret-token"
+
+
+def test_config_default_joplin_port(monkeypatch):
+    monkeypatch.setenv("APP_MODEL", "llama3")
+    monkeypatch.setenv("APP_JOPLIN_TOKEN", "secret-token")
+    config = AppConfig()
+    assert config.joplin_port == 41184
+
+
+def test_config_custom_joplin_port(monkeypatch):
+    monkeypatch.setenv("APP_MODEL", "llama3")
+    monkeypatch.setenv("APP_JOPLIN_TOKEN", "secret-token")
+    monkeypatch.setenv("APP_JOPLIN_PORT", "8765")
+    config = AppConfig()
+    assert config.joplin_port == 8765
+
+
+def test_config_requires_model(monkeypatch):
+    monkeypatch.setenv("APP_JOPLIN_TOKEN", "secret-token")
+    monkeypatch.delenv("APP_MODEL", raising=False)
+    with pytest.raises(ValidationError):
+        AppConfig()
+
+
+def test_config_requires_token(monkeypatch):
+    monkeypatch.setenv("APP_MODEL", "llama3")
+    monkeypatch.delenv("APP_JOPLIN_TOKEN", raising=False)
+    with pytest.raises(ValidationError):
+        AppConfig()
