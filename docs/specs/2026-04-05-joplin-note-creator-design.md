@@ -14,6 +14,105 @@ A Python application that bridges Joplin and fabric-ai. The user clips URLs into
 
 ---
 
+## Bounded Context
+
+This application operates within a single bounded context: **Note Enrichment**. The following vocabulary is used consistently throughout the codebase, tests, and documentation.
+
+| Term | Definition |
+|------|------------|
+| **Note** | A Joplin note whose body contains a single URL to be enriched. Has a title, tags, and a folder. |
+| **Tag** | A label attached to a note. Tags drive the processing pipeline by expressing intent. |
+| **Pending Note** | A note carrying at least one `fabric_*` tag. It is waiting to be processed. |
+| **Processing Instruction** | The instruction extracted from a `fabric_*` tag. Carries the instruction name (e.g. `summarize`, `youtube_summary`). The domain treats it as an opaque string — it is passed as-is to the LLM adapter, which resolves it as a fabric pattern name. Any valid fabric pattern name is acceptable. |
+| **Content Extraction** | The act of fetching readable text from the URL in the note body. Strategy depends on the URL type (YouTube → transcript, web page → article text). |
+| **LLM Run** | Sending extracted content and a processing instruction to an LLM and receiving enriched text back. |
+| **Processing Run** | One full cycle: find all pending notes → for each: extract content → run LLM → update note. |
+| **Processed Note** | A note whose body has been replaced with LLM-generated content and whose tags reflect completion: `generated-with-fabric-[instruction]`, `fabric-model_[model]`, `to_read`. |
+| **Processing Result** | The outcome of a processing run: the list of successfully processed note ids and the list of failures (note id + reason). |
+| **LLM Result** | The output of a single LLM run: the generated content and the name of the model that produced it. |
+| **App Config** | Runtime configuration: the LLM model to use, the Joplin API port, and the Joplin auth token. |
+
+---
+
+## Behaviour Specification (Gherkin)
+
+These scenarios define the expected behaviour of the system and will be used to drive functional and API tests. Pattern names such as `summarize` and `youtube_summary` are illustrative — any valid fabric pattern name is acceptable.
+
+```gherkin
+Feature: Note enrichment processing run
+
+  Background:
+    Given the application is configured with model "llama3"
+    And the Joplin note repository contains the following pending notes:
+      | id    | title              | body                              | tags                   |
+      | n-001 | Interesting video  | https://youtube.com/watch?v=abc   | fabric_youtube_summary |
+      | n-002 | Interesting article| https://example.com/article       | fabric_summarize       |
+
+  Scenario: Web page note is successfully enriched
+    Given note "n-002" has URL "https://example.com/article"
+    And content extraction for that URL returns "Article full text..."
+    And the LLM returns content "Summary of article" with model "llama3"
+    When a processing run is triggered
+    Then note "n-002" body is updated to "Summary of article"
+    And note "n-002" has tag "generated-with-fabric-summarize"
+    And note "n-002" has tag "fabric-model_llama3"
+    And note "n-002" has tag "to_read"
+    And note "n-002" no longer has tag "fabric_summarize"
+
+  Scenario: YouTube note is successfully enriched
+    Given note "n-001" has URL "https://youtube.com/watch?v=abc"
+    And content extraction for that URL returns "Video transcript..."
+    And the LLM returns content "Summary of video" with model "llama3"
+    When a processing run is triggered
+    Then note "n-001" body is updated to "Summary of video"
+    And note "n-001" has tag "generated-with-fabric-youtube_summary"
+    And note "n-001" has tag "fabric-model_llama3"
+    And note "n-001" has tag "to_read"
+    And note "n-001" no longer has tag "fabric_youtube_summary"
+
+  Scenario: Failure on one note does not prevent others from being processed
+    Given content extraction for note "n-001" raises an error "Transcript unavailable"
+    And content extraction for note "n-002" returns "Article full text..."
+    And the LLM returns content "Summary of article" with model "llama3"
+    When a processing run is triggered
+    Then note "n-002" is successfully processed
+    And note "n-001" is unchanged and still has tag "fabric_youtube_summary"
+    And the processing result contains 1 processed note and 1 failure
+    And the failure for note "n-001" has reason "Transcript unavailable"
+
+  Scenario: LLM failure leaves the note unchanged for retry
+    Given content extraction for note "n-002" returns "Article full text..."
+    And the LLM raises an error "LLM timeout"
+    When a processing run is triggered
+    Then note "n-002" body is unchanged
+    And note "n-002" still has tag "fabric_summarize"
+    And the processing result contains 0 processed notes and 1 failure
+
+  Scenario: Note without a fabric_ tag is ignored
+    Given the repository also contains note "n-003" with tags "to_read"
+    When a processing run is triggered
+    Then note "n-003" is not included in the processing run
+
+  Scenario: Processing run with no pending notes returns an empty result
+    Given the repository contains no pending notes
+    When a processing run is triggered
+    Then the processing result contains 0 processed notes and 0 failures
+
+Feature: Configuration management
+
+  Scenario: Model can be updated at runtime
+    Given the application is configured with model "llama3"
+    When the config is updated with model "gpt-4o"
+    Then subsequent processing runs use model "gpt-4o"
+
+  Scenario: Current config can be inspected
+    Given the application is configured with model "llama3"
+    When the config is retrieved
+    Then the response contains model "llama3"
+```
+
+---
+
 ## Architecture
 
 The application follows **Hexagonal Architecture**. The domain is pure business logic with no I/O. **Ports** (SPIs) define contracts between the domain and the outside world. **Adapters** implement those contracts.
