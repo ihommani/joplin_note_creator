@@ -1,5 +1,5 @@
 import json
-from typing import Annotated, Optional
+from typing import Annotated
 
 import httpx
 import typer
@@ -15,7 +15,7 @@ DEFAULT_BASE_URL = "http://localhost:8000"
 
 
 def _make_client(base_url: str) -> httpx.Client:
-    return httpx.Client(base_url=base_url)
+    return httpx.Client(base_url=base_url, timeout=120.0)
 
 
 def _print_json(data: dict | list) -> None:
@@ -56,8 +56,7 @@ def process(ctx: typer.Context) -> None:
 @notes_app.callback(invoke_without_command=True)
 def notes_callback(ctx: typer.Context) -> None:
     ctx.ensure_object(dict)
-    if ctx.parent:
-        ctx.obj["base_url"] = ctx.parent.obj.get("base_url", "http://localhost:8000")
+    ctx.obj["base_url"] = ctx.parent.obj.get("base_url", DEFAULT_BASE_URL)
 
 
 @notes_app.command("pending")
@@ -93,8 +92,7 @@ def notes_processed(ctx: typer.Context) -> None:
 @config_app.callback(invoke_without_command=True)
 def config_callback(ctx: typer.Context) -> None:
     ctx.ensure_object(dict)
-    if ctx.parent:
-        ctx.obj["base_url"] = ctx.parent.obj.get("base_url", "http://localhost:8000")
+    ctx.obj["base_url"] = ctx.parent.obj.get("base_url", DEFAULT_BASE_URL)
 
 
 @config_app.command("show")
@@ -114,16 +112,13 @@ def config_show(ctx: typer.Context) -> None:
 @config_app.command("set")
 def config_set(
     ctx: typer.Context,
-    model: Annotated[Optional[str], typer.Option("--model", help="LLM model name")] = None,
+    model: Annotated[str, typer.Option("--model", help="LLM model name")],
 ) -> None:
     """Update application configuration."""
     base_url = ctx.obj["base_url"]
-    patch: dict = {}
-    if model is not None:
-        patch["model"] = model
     with _make_client(base_url) as client:
         try:
-            response = client.request("PATCH", "/config", json=patch)
+            response = client.request("PATCH", "/config", json={"model": model})
             data = _handle_request(response)
         except httpx.HTTPStatusError as exc:
             typer.echo(f"Error: {exc}", err=True)

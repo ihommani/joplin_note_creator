@@ -59,7 +59,7 @@ def test_process_prints_processed_count():
     with patch("httpx.Client.request", return_value=_mock_response(PROCESS_RESPONSE)) as mock_req:
         result = runner.invoke(app, ["process"])
     assert result.exit_code == 0
-    assert "n-001" in result.output or "1" in result.output
+    assert "n-001" in result.output
 
 
 def test_notes_pending_lists_note_titles():
@@ -97,6 +97,16 @@ def test_process_exits_nonzero_on_http_error():
     )
     with patch("httpx.Client.request", return_value=error_response):
         result = runner.invoke(app, ["process"])
+    assert result.exit_code != 0
+
+
+def test_notes_pending_exits_nonzero_on_http_error():
+    error_response = _mock_response({}, status_code=500)
+    error_response.raise_for_status.side_effect = httpx.HTTPStatusError(
+        "Server Error", request=MagicMock(), response=error_response
+    )
+    with patch("httpx.Client.request", return_value=error_response):
+        result = runner.invoke(app, ["notes", "pending"])
     assert result.exit_code != 0
 
 
