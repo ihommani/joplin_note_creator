@@ -1,0 +1,25 @@
+from urllib.parse import urlparse, parse_qs
+
+from youtube_transcript_api import YouTubeTranscriptApi, CouldNotRetrieveTranscript
+
+from src.ports.content_extractor import ContentExtractor
+
+
+class YoutubeContentExtractor(ContentExtractor):
+    def extract(self, url: str) -> str:
+        video_id = self._extract_video_id(url)
+        try:
+            transcript = YouTubeTranscriptApi().fetch(video_id)
+        except CouldNotRetrieveTranscript as exc:
+            raise RuntimeError(f"Transcript unavailable for {video_id}: {exc}") from exc
+        return " ".join(snippet.text for snippet in transcript)
+
+    def _extract_video_id(self, url: str) -> str:
+        parsed = urlparse(url)
+        if parsed.netloc in ("youtu.be",):
+            return parsed.path.lstrip("/")
+        if parsed.netloc in ("www.youtube.com", "youtube.com"):
+            qs = parse_qs(parsed.query)
+            if "v" in qs:
+                return qs["v"][0]
+        raise ValueError(f"Cannot extract video ID from URL: {url}")
