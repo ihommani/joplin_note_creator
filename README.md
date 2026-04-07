@@ -25,6 +25,7 @@ uv sync
 
 ## Running the API server
 
+In one terminal:
 ```bash
 uv run python -m src.api.main
 ```
@@ -33,12 +34,11 @@ API docs available at http://127.0.0.1:8000/docs
 
 ## CLI usage
 
+In a second terminal:
 ```bash
-uv run joplin-note-creator --help
-
-uv run joplin-note-creator process
 uv run joplin-note-creator notes pending
 uv run joplin-note-creator notes processed
+uv run joplin-note-creator process
 uv run joplin-note-creator config show
 uv run joplin-note-creator config set --model gpt-4o
 ```

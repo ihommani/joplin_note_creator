@@ -48,3 +48,7 @@ def start() -> None:
     config = AppConfig()
     wire_production_container(config)
     uvicorn.run("src.api.main:app", host="127.0.0.1", port=8000, reload=False)
+
+
+if __name__ == "__main__":
+    start()
