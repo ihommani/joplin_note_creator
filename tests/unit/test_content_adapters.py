@@ -1,0 +1,116 @@
+import pytest
+from unittest.mock import patch, MagicMock
+
+from src.adapters.content.youtube import YoutubeContentExtractor
+from src.adapters.content.web import WebContentExtractor
+from src.adapters.content.composite import CompositeContentExtractor
+
+
+class TestYoutubeContentExtractor:
+    def _make_mock_snippet(self, text):
+        snippet = MagicMock()
+        snippet.text = text
+        return snippet
+
+    def test_extracts_transcript_from_youtube_url(self):
+        mock_api_instance = MagicMock()
+        mock_api_instance.fetch.return_value = [
+            self._make_mock_snippet("Hello"),
+            self._make_mock_snippet("world"),
+        ]
+        with patch("src.adapters.content.youtube.YouTubeTranscriptApi",
+                   return_value=mock_api_instance):
+            extractor = YoutubeContentExtractor()
+            result = extractor.extract("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        assert result == "Hello world"
+
+    def test_extracts_video_id_from_short_url(self):
+        mock_api_instance = MagicMock()
+        mock_api_instance.fetch.return_value = [self._make_mock_snippet("Short")]
+        with patch("src.adapters.content.youtube.YouTubeTranscriptApi",
+                   return_value=mock_api_instance):
+            extractor = YoutubeContentExtractor()
+            extractor.extract("https://youtu.be/dQw4w9WgXcQ")
+        mock_api_instance.fetch.assert_called_once_with("dQw4w9WgXcQ")
+
+    def test_raises_on_unavailable_transcript(self):
+        from youtube_transcript_api import CouldNotRetrieveTranscript
+        mock_api_instance = MagicMock()
+        mock_api_instance.fetch.side_effect = CouldNotRetrieveTranscript("dQw4w9WgXcQ")
+        with patch("src.adapters.content.youtube.YouTubeTranscriptApi",
+                   return_value=mock_api_instance):
+            extractor = YoutubeContentExtractor()
+            with pytest.raises(RuntimeError, match="Transcript unavailable"):
+                extractor.extract("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+
+    def test_raises_on_unrecognized_youtube_url(self):
+        extractor = YoutubeContentExtractor()
+        with pytest.raises(ValueError, match="Cannot extract video ID"):
+            extractor.extract("https://youtube.com/notavideo")
+
+
+class TestWebContentExtractor:
+    def test_extracts_text_from_web_page(self):
+        with patch("src.adapters.content.web.trafilatura.fetch_url",
+                   return_value="<html>content</html>"), \
+             patch("src.adapters.content.web.trafilatura.extract",
+                   return_value="Extracted article text"):
+            extractor = WebContentExtractor()
+            result = extractor.extract("https://example.com/article")
+        assert result == "Extracted article text"
+
+    def test_raises_when_fetch_returns_none(self):
+        with patch("src.adapters.content.web.trafilatura.fetch_url", return_value=None):
+            extractor = WebContentExtractor()
+            with pytest.raises(RuntimeError, match="Failed to fetch"):
+                extractor.extract("https://example.com/article")
+
+    def test_raises_when_extract_returns_none(self):
+        with patch("src.adapters.content.web.trafilatura.fetch_url",
+                   return_value="<html></html>"), \
+             patch("src.adapters.content.web.trafilatura.extract", return_value=None):
+            extractor = WebContentExtractor()
+            with pytest.raises(RuntimeError, match="Failed to extract"):
+                extractor.extract("https://example.com/article")
+
+
+class TestCompositeContentExtractor:
+    def test_routes_youtube_url_to_youtube_extractor(self):
+        youtube_ext = MagicMock()
+        youtube_ext.extract.return_value = "YouTube transcript"
+        web_ext = MagicMock()
+
+        extractor = CompositeContentExtractor(
+            youtube_extractor=youtube_ext, web_extractor=web_ext
+        )
+        result = extractor.extract("https://www.youtube.com/watch?v=abc")
+
+        youtube_ext.extract.assert_called_once_with("https://www.youtube.com/watch?v=abc")
+        web_ext.extract.assert_not_called()
+        assert result == "YouTube transcript"
+
+    def test_routes_youtu_be_url_to_youtube_extractor(self):
+        youtube_ext = MagicMock()
+        youtube_ext.extract.return_value = "YouTube transcript"
+        web_ext = MagicMock()
+
+        extractor = CompositeContentExtractor(
+            youtube_extractor=youtube_ext, web_extractor=web_ext
+        )
+        extractor.extract("https://youtu.be/abc")
+        youtube_ext.extract.assert_called_once()
+        web_ext.extract.assert_not_called()
+
+    def test_routes_non_youtube_url_to_web_extractor(self):
+        youtube_ext = MagicMock()
+        web_ext = MagicMock()
+        web_ext.extract.return_value = "Article text"
+
+        extractor = CompositeContentExtractor(
+            youtube_extractor=youtube_ext, web_extractor=web_ext
+        )
+        result = extractor.extract("https://example.com/article")
+
+        web_ext.extract.assert_called_once_with("https://example.com/article")
+        youtube_ext.extract.assert_not_called()
+        assert result == "Article text"
