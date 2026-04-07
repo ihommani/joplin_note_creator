@@ -21,7 +21,7 @@ class JoplinNoteRepository(NoteRepository):
         """
         self._base_url = base_url
         self._token = token
-        self._client = httpx.Client()
+        self._client = httpx.Client(timeout=30.0)
 
     def find_notes_by_tag_prefix(self, prefix: str) -> list[Note]:
         """
