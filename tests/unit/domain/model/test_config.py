@@ -30,11 +30,11 @@ def test_config_requires_model(monkeypatch):
     monkeypatch.setenv("APP_JOPLIN_TOKEN", "secret-token")
     monkeypatch.delenv("APP_MODEL", raising=False)
     with pytest.raises(ValidationError):
-        AppConfig()
+        AppConfig(_env_file=None)
 
 
 def test_config_requires_token(monkeypatch):
     monkeypatch.setenv("APP_MODEL", "llama3")
     monkeypatch.delenv("APP_JOPLIN_TOKEN", raising=False)
     with pytest.raises(ValidationError):
-        AppConfig()
+        AppConfig(_env_file=None)
