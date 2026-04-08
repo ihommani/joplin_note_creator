@@ -12,12 +12,19 @@ class TestYoutubeContentExtractor:
         snippet.text = text
         return snippet
 
-    def test_extracts_transcript_from_youtube_url(self):
+    def _make_mock_api(self, snippets):
+        """Build a mock YouTubeTranscriptApi instance that returns snippets via list()."""
+        mock_transcript = MagicMock()
+        mock_transcript.fetch.return_value = snippets
+        mock_transcript_list = MagicMock()
+        mock_transcript_list.__iter__ = MagicMock(return_value=iter([mock_transcript]))
         mock_api_instance = MagicMock()
-        mock_api_instance.fetch.return_value = [
-            self._make_mock_snippet("Hello"),
-            self._make_mock_snippet("world"),
-        ]
+        mock_api_instance.list.return_value = mock_transcript_list
+        return mock_api_instance
+
+    def test_extracts_transcript_from_youtube_url(self):
+        snippets = [self._make_mock_snippet("Hello"), self._make_mock_snippet("world")]
+        mock_api_instance = self._make_mock_api(snippets)
         with patch("src.adapters.content.youtube.YouTubeTranscriptApi",
                    return_value=mock_api_instance):
             extractor = YoutubeContentExtractor()
@@ -25,18 +32,18 @@ class TestYoutubeContentExtractor:
         assert result == "Hello world"
 
     def test_extracts_video_id_from_short_url(self):
-        mock_api_instance = MagicMock()
-        mock_api_instance.fetch.return_value = [self._make_mock_snippet("Short")]
+        snippets = [self._make_mock_snippet("Short")]
+        mock_api_instance = self._make_mock_api(snippets)
         with patch("src.adapters.content.youtube.YouTubeTranscriptApi",
                    return_value=mock_api_instance):
             extractor = YoutubeContentExtractor()
             extractor.extract("https://youtu.be/dQw4w9WgXcQ")
-        mock_api_instance.fetch.assert_called_once_with("dQw4w9WgXcQ")
+        mock_api_instance.list.assert_called_once_with("dQw4w9WgXcQ")
 
     def test_raises_on_unavailable_transcript(self):
         from youtube_transcript_api import CouldNotRetrieveTranscript
         mock_api_instance = MagicMock()
-        mock_api_instance.fetch.side_effect = CouldNotRetrieveTranscript("dQw4w9WgXcQ")
+        mock_api_instance.list.side_effect = CouldNotRetrieveTranscript("dQw4w9WgXcQ")
         with patch("src.adapters.content.youtube.YouTubeTranscriptApi",
                    return_value=mock_api_instance):
             extractor = YoutubeContentExtractor()

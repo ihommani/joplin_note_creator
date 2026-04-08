@@ -9,7 +9,9 @@ class YoutubeContentExtractor(ContentExtractor):
     def extract(self, url: str) -> str:
         video_id = self._extract_video_id(url)
         try:
-            transcript = YouTubeTranscriptApi().fetch(video_id)
+            api = YouTubeTranscriptApi()
+            transcript_list = api.list(video_id)
+            transcript = next(iter(transcript_list)).fetch()
         except CouldNotRetrieveTranscript as exc:
             raise RuntimeError(f"Transcript unavailable for {video_id}: {exc}") from exc
         return " ".join(snippet.text for snippet in transcript)
