@@ -11,7 +11,7 @@ class FabricLlmRunner(LlmRunner):
     def run(self, content: str, instruction: str) -> LlmResult:
         try:
             result = subprocess.run(
-                ["fabric", "--pattern", instruction, "--model", self._model],
+                ["fabric-ai", "--pattern", instruction, "--model", self._model],
                 input=content,
                 capture_output=True,
                 text=True,

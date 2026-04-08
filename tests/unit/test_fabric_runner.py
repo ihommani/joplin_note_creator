@@ -32,7 +32,7 @@ class TestFabricLlmRunnerSuccess:
             runner.run(content="Test content", instruction="summarize")
 
         mock_run.assert_called_once_with(
-            ["fabric", "--pattern", "summarize", "--model", "gpt-4"],
+            ["fabric-ai", "--pattern", "summarize", "--model", "gpt-4"],
             input="Test content",
             capture_output=True,
             text=True,
@@ -50,7 +50,7 @@ class TestFabricLlmRunnerSuccess:
             runner.run(content="Test content", instruction="extract")
 
         mock_run.assert_called_once_with(
-            ["fabric", "--pattern", "extract", "--model", "claude-opus"],
+            ["fabric-ai", "--pattern", "extract", "--model", "claude-opus"],
             input="Test content",
             capture_output=True,
             text=True,
