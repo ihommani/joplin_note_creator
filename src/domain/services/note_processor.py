@@ -21,7 +21,8 @@ class NoteProcessor:
                 instruction = ProcessingInstruction.from_tag(fabric_tags[0])
                 content = self._content_extractor.extract(note.body)
                 llm_result = self._llm_runner.run(content, instruction.instruction_name)
-                self._note_repository.update_note_body(note.id, llm_result.content)
+                new_body = f"> Source: {note.body}\n\n{llm_result.content}"
+                self._note_repository.update_note_body(note.id, new_body)
                 self._note_repository.remove_tag(note.id, fabric_tags[0].id)
                 self._note_repository.add_tag(note.id, f"generated-with-fabric-{instruction.instruction_name}")
                 self._note_repository.add_tag(note.id, f"fabric-model_{llm_result.model_name}")

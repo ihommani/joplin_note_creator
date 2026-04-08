@@ -43,7 +43,8 @@ def test_web_page_note_is_successfully_enriched():
     result = processor.process_all()
 
     enriched = repo.get("n-001")
-    assert enriched.body == "Summary of article"
+    assert url in enriched.body
+    assert "Summary of article" in enriched.body
     tag_titles = {t.title for t in enriched.tags}
     assert "generated-with-fabric-summarize" in tag_titles
     assert "fabric-model_llama3" in tag_titles
@@ -66,7 +67,8 @@ def test_youtube_note_is_successfully_enriched():
     result = processor.process_all()
 
     enriched = repo.get("n-001")
-    assert enriched.body == "Summary of video"
+    assert url in enriched.body
+    assert "Summary of video" in enriched.body
     tag_titles = {t.title for t in enriched.tags}
     assert "generated-with-fabric-youtube_summary" in tag_titles
     assert "fabric_youtube_summary" not in tag_titles
