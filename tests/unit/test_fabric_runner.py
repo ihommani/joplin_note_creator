@@ -58,6 +58,49 @@ class TestFabricLlmRunnerSuccess:
         )
 
 
+class TestPreserveLanguage:
+    def test_init_with_preserve_language_creates_context_file(self, tmp_path):
+        with patch.object(FabricLlmRunner, "CONTEXTS_DIR", tmp_path):
+            FabricLlmRunner(model="gpt-4", preserve_language=True)
+        context_file = tmp_path / FabricLlmRunner.PRESERVE_LANGUAGE_CONTEXT
+        assert context_file.exists()
+        assert "native language" in context_file.read_text()
+
+    def test_init_without_preserve_language_does_not_create_context_file(self, tmp_path):
+        with patch.object(FabricLlmRunner, "CONTEXTS_DIR", tmp_path):
+            FabricLlmRunner(model="gpt-4", preserve_language=False)
+        assert not any(tmp_path.iterdir())
+
+    def test_init_skips_write_if_context_file_already_exists(self, tmp_path):
+        context_file = tmp_path / FabricLlmRunner.PRESERVE_LANGUAGE_CONTEXT
+        context_file.write_text("existing content")
+        with patch.object(FabricLlmRunner, "CONTEXTS_DIR", tmp_path):
+            FabricLlmRunner(model="gpt-4", preserve_language=True)
+        assert context_file.read_text() == "existing content"
+
+    def test_run_with_preserve_language_passes_context_flag(self):
+        mock_result = Mock()
+        mock_result.stdout = "output"
+        mock_result.returncode = 0
+        with patch("subprocess.run", return_value=mock_result) as mock_run, \
+             patch.object(FabricLlmRunner, "_ensure_context_file"):
+            runner = FabricLlmRunner(model="gpt-4", preserve_language=True)
+            runner.run(content="Test content", instruction="summarize")
+        cmd = mock_run.call_args[0][0]
+        assert "--context" in cmd
+        assert FabricLlmRunner.PRESERVE_LANGUAGE_CONTEXT in cmd
+
+    def test_run_without_preserve_language_omits_context_flag(self):
+        mock_result = Mock()
+        mock_result.stdout = "output"
+        mock_result.returncode = 0
+        with patch("subprocess.run", return_value=mock_result) as mock_run:
+            runner = FabricLlmRunner(model="gpt-4", preserve_language=False)
+            runner.run(content="Test content", instruction="summarize")
+        cmd = mock_run.call_args[0][0]
+        assert "--context" not in cmd
+
+
 class TestFabricLlmRunnerFailure:
     def test_run_raises_runtime_error_on_non_zero_returncode(self):
         """Test that non-zero returncode raises RuntimeError with stderr."""

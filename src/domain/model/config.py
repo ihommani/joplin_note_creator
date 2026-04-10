@@ -7,3 +7,4 @@ class AppConfig(BaseSettings):
     model: str
     joplin_port: int = 41184
     joplin_token: str
+    preserve_language: bool = False

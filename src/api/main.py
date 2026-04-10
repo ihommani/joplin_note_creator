@@ -30,7 +30,7 @@ def wire_production_container(config: AppConfig) -> None:
         )
     )
     container.llm_runner.override(
-        providers.Factory(FabricLlmRunner, model=config.model)
+        providers.Factory(FabricLlmRunner, model=config.model, preserve_language=config.preserve_language)
     )
 
 

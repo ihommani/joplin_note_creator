@@ -38,3 +38,19 @@ def test_config_requires_token(monkeypatch):
     monkeypatch.delenv("APP_JOPLIN_TOKEN", raising=False)
     with pytest.raises(ValidationError):
         AppConfig(_env_file=None)
+
+
+def test_config_preserve_language_defaults_to_false(monkeypatch):
+    monkeypatch.setenv("APP_MODEL", "llama3")
+    monkeypatch.setenv("APP_JOPLIN_TOKEN", "secret-token")
+    monkeypatch.delenv("APP_PRESERVE_LANGUAGE", raising=False)
+    config = AppConfig(_env_file=None)
+    assert config.preserve_language is False
+
+
+def test_config_preserve_language_can_be_enabled(monkeypatch):
+    monkeypatch.setenv("APP_MODEL", "llama3")
+    monkeypatch.setenv("APP_JOPLIN_TOKEN", "secret-token")
+    monkeypatch.setenv("APP_PRESERVE_LANGUAGE", "true")
+    config = AppConfig(_env_file=None)
+    assert config.preserve_language is True
