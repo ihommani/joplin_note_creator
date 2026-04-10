@@ -66,6 +66,15 @@ def test_process_prints_note_title_and_instruction():
     assert "summarize" in result.output
 
 
+def test_process_prints_status_message_before_result():
+    with patch("httpx.Client.request", return_value=_mock_response(PROCESS_RESPONSE)):
+        result = runner.invoke(app, ["process"])
+    assert result.exit_code == 0
+    processing_pos = result.output.index("Processing")
+    result_pos = result.output.index("My Pending Note")
+    assert processing_pos < result_pos
+
+
 def test_notes_pending_lists_note_titles():
     with patch("httpx.Client.request", return_value=_mock_response(PENDING_NOTES_RESPONSE)):
         result = runner.invoke(app, ["notes", "pending"])

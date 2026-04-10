@@ -20,6 +20,11 @@ def _make_client(base_url: str) -> httpx.Client:
     return httpx.Client(base_url=base_url, timeout=120.0)
 
 
+def _make_process_client(base_url: str) -> httpx.Client:
+    """Client for the process command: no read timeout since LLM processing is unbounded."""
+    return httpx.Client(base_url=base_url, timeout=httpx.Timeout(connect=10.0, read=None, write=10.0, pool=10.0))
+
+
 def _print_json(data: dict | list) -> None:
     typer.echo(json.dumps(data, indent=2))
 
@@ -52,7 +57,8 @@ def main(
 def process(ctx: typer.Context) -> None:
     """Trigger processing of all pending notes."""
     base_url = ctx.obj["base_url"]
-    with _make_client(base_url) as client:
+    typer.echo("Processing notes, this may take a while...")
+    with _make_process_client(base_url) as client:
         try:
             response = client.request("POST", "/process")
             data = _handle_request(response)
