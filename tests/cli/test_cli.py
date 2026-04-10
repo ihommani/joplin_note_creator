@@ -122,3 +122,17 @@ def test_base_url_can_be_overridden():
 
     assert result.exit_code == 0
     assert any("myserver:9000" in base_url for base_url in captured_base_urls)
+
+
+def test_notes_pending_shows_helpful_message_when_api_server_unreachable():
+    with patch("httpx.Client.request", side_effect=httpx.ConnectError("Connection refused")):
+        result = runner.invoke(app, ["notes", "pending"])
+    assert result.exit_code != 0
+    assert "localhost:8000" in result.output
+
+
+def test_process_shows_helpful_message_when_api_server_unreachable():
+    with patch("httpx.Client.request", side_effect=httpx.ConnectError("Connection refused")):
+        result = runner.invoke(app, ["process"])
+    assert result.exit_code != 0
+    assert "localhost:8000" in result.output

@@ -47,6 +47,9 @@ def process(ctx: typer.Context) -> None:
         try:
             response = client.request("POST", "/process")
             data = _handle_request(response)
+        except httpx.ConnectError:
+            typer.echo(f"Cannot connect to the server at {base_url}. Is it running?", err=True)
+            raise typer.Exit(code=1)
         except httpx.HTTPStatusError as exc:
             typer.echo(f"Error: {exc}", err=True)
             raise typer.Exit(code=1)
@@ -67,6 +70,9 @@ def notes_pending(ctx: typer.Context) -> None:
         try:
             response = client.request("GET", "/notes/pending")
             data = _handle_request(response)
+        except httpx.ConnectError:
+            typer.echo(f"Cannot connect to the server at {base_url}. Is it running?", err=True)
+            raise typer.Exit(code=1)
         except httpx.HTTPStatusError as exc:
             typer.echo(f"Error: {exc}", err=True)
             raise typer.Exit(code=1)
@@ -82,6 +88,9 @@ def notes_processed(ctx: typer.Context) -> None:
         try:
             response = client.request("GET", "/notes/processed")
             data = _handle_request(response)
+        except httpx.ConnectError:
+            typer.echo(f"Cannot connect to the server at {base_url}. Is it running?", err=True)
+            raise typer.Exit(code=1)
         except httpx.HTTPStatusError as exc:
             typer.echo(f"Error: {exc}", err=True)
             raise typer.Exit(code=1)
@@ -103,6 +112,9 @@ def config_show(ctx: typer.Context) -> None:
         try:
             response = client.request("GET", "/config")
             data = _handle_request(response)
+        except httpx.ConnectError:
+            typer.echo(f"Cannot connect to the server at {base_url}. Is it running?", err=True)
+            raise typer.Exit(code=1)
         except httpx.HTTPStatusError as exc:
             typer.echo(f"Error: {exc}", err=True)
             raise typer.Exit(code=1)
@@ -120,6 +132,9 @@ def config_set(
         try:
             response = client.request("PATCH", "/config", json={"model": model})
             data = _handle_request(response)
+        except httpx.ConnectError:
+            typer.echo(f"Cannot connect to the server at {base_url}. Is it running?", err=True)
+            raise typer.Exit(code=1)
         except httpx.HTTPStatusError as exc:
             typer.echo(f"Error: {exc}", err=True)
             raise typer.Exit(code=1)

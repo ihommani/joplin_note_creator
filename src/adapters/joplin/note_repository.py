@@ -8,6 +8,17 @@ from src.ports.note_repository import NoteRepository
 from src.domain.model.note import Note, Tag
 
 
+class JoplinUnavailableError(Exception):
+    """Raised when the Joplin Web Clipper service cannot be reached."""
+
+    def __init__(self, base_url: str):
+        super().__init__(
+            f"Cannot connect to Joplin at {base_url}. "
+            "Is the Joplin Web Clipper service running?"
+        )
+        self.base_url = base_url
+
+
 class JoplinNoteRepository(NoteRepository):
     """Adapter for Joplin REST API (Web Clipper)."""
 
@@ -169,7 +180,10 @@ class JoplinNoteRepository(NoteRepository):
         while True:
             params = {"page": page, "fields": "id,title"}
             url = self._build_url("/tags", params)
-            response = self._client.get(url)
+            try:
+                response = self._client.get(url)
+            except httpx.ConnectError:
+                raise JoplinUnavailableError(self._base_url)
             response.raise_for_status()
 
             data = response.json()

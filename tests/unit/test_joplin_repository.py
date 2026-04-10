@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from unittest.mock import Mock, patch, MagicMock
 import httpx
 
-from src.adapters.joplin.note_repository import JoplinNoteRepository
+from src.adapters.joplin.note_repository import JoplinNoteRepository, JoplinUnavailableError
 from src.domain.model.note import Note, Tag
 
 
@@ -280,6 +280,18 @@ class TestFindNotesByTagPrefix:
         repo = JoplinNoteRepository(base_url="http://localhost:3333", token="bad-token")
         with pytest.raises(httpx.HTTPStatusError):
             repo.find_notes_by_tag_prefix("fabric_")
+
+    @patch("src.adapters.joplin.note_repository.httpx.Client")
+    def test_raises_joplin_unavailable_error_on_connection_refused(self, mock_client_class):
+        """Raise JoplinUnavailableError with base_url context when Joplin is unreachable"""
+        mock_client = MagicMock()
+        mock_client_class.return_value = mock_client
+        mock_client.get.side_effect = httpx.ConnectError("Connection refused")
+
+        repo = JoplinNoteRepository(base_url="http://localhost:41184", token="token")
+        with pytest.raises(JoplinUnavailableError) as exc_info:
+            repo.find_notes_by_tag_prefix("fabric_")
+        assert "localhost:41184" in str(exc_info.value)
 
 
 class TestUpdateNoteBody:
