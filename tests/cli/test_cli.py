@@ -122,6 +122,12 @@ def test_http_error_with_json_detail_shows_detail_message():
     assert "41184" in result.output
 
 
+def test_short_help_flag_works():
+    result = runner.invoke(app, ["-h"])
+    assert result.exit_code == 0
+    assert "Usage" in result.output
+
+
 def test_base_url_can_be_overridden():
     captured_base_urls = []
 

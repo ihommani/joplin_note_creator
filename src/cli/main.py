@@ -4,9 +4,11 @@ from typing import Annotated
 import httpx
 import typer
 
-app = typer.Typer(help="Joplin Note Creator CLI")
-notes_app = typer.Typer(help="Note management commands")
-config_app = typer.Typer(help="Configuration commands")
+_CONTEXT = {"help_option_names": ["-h", "--help"]}
+
+app = typer.Typer(help="Joplin Note Creator CLI", context_settings=_CONTEXT)
+notes_app = typer.Typer(help="Note management commands", context_settings=_CONTEXT)
+config_app = typer.Typer(help="Configuration commands", context_settings=_CONTEXT)
 
 app.add_typer(notes_app, name="notes")
 app.add_typer(config_app, name="config")
