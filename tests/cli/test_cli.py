@@ -110,6 +110,18 @@ def test_notes_pending_exits_nonzero_on_http_error():
     assert result.exit_code != 0
 
 
+def test_http_error_with_json_detail_shows_detail_message():
+    error_response = _mock_response({"detail": "Cannot connect to Joplin at http://localhost:41184. Is the Joplin Web Clipper service running?"}, status_code=503)
+    error_response.raise_for_status.side_effect = httpx.HTTPStatusError(
+        "Service Unavailable", request=MagicMock(), response=error_response
+    )
+    with patch("httpx.Client.request", return_value=error_response):
+        result = runner.invoke(app, ["notes", "pending"])
+    assert result.exit_code != 0
+    assert "Cannot connect to Joplin" in result.output
+    assert "41184" in result.output
+
+
 def test_base_url_can_be_overridden():
     captured_base_urls = []
 

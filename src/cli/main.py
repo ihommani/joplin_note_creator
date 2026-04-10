@@ -27,6 +27,13 @@ def _handle_request(response: httpx.Response) -> dict | list:
     return response.json()
 
 
+def _error_detail(exc: httpx.HTTPStatusError) -> str:
+    try:
+        return exc.response.json().get("detail", str(exc))
+    except Exception:
+        return str(exc)
+
+
 @app.callback(invoke_without_command=True)
 def main(
     ctx: typer.Context,
@@ -51,7 +58,7 @@ def process(ctx: typer.Context) -> None:
             typer.echo(f"Cannot connect to the server at {base_url}. Is it running?", err=True)
             raise typer.Exit(code=1)
         except httpx.HTTPStatusError as exc:
-            typer.echo(f"Error: {exc}", err=True)
+            typer.echo(f"Error: {_error_detail(exc)}", err=True)
             raise typer.Exit(code=1)
     _print_json(data)
 
@@ -74,7 +81,7 @@ def notes_pending(ctx: typer.Context) -> None:
             typer.echo(f"Cannot connect to the server at {base_url}. Is it running?", err=True)
             raise typer.Exit(code=1)
         except httpx.HTTPStatusError as exc:
-            typer.echo(f"Error: {exc}", err=True)
+            typer.echo(f"Error: {_error_detail(exc)}", err=True)
             raise typer.Exit(code=1)
     for note in data:
         typer.echo(note["title"])
@@ -92,7 +99,7 @@ def notes_processed(ctx: typer.Context) -> None:
             typer.echo(f"Cannot connect to the server at {base_url}. Is it running?", err=True)
             raise typer.Exit(code=1)
         except httpx.HTTPStatusError as exc:
-            typer.echo(f"Error: {exc}", err=True)
+            typer.echo(f"Error: {_error_detail(exc)}", err=True)
             raise typer.Exit(code=1)
     for note in data:
         typer.echo(note["title"])
@@ -116,7 +123,7 @@ def config_show(ctx: typer.Context) -> None:
             typer.echo(f"Cannot connect to the server at {base_url}. Is it running?", err=True)
             raise typer.Exit(code=1)
         except httpx.HTTPStatusError as exc:
-            typer.echo(f"Error: {exc}", err=True)
+            typer.echo(f"Error: {_error_detail(exc)}", err=True)
             raise typer.Exit(code=1)
     _print_json(data)
 
@@ -136,6 +143,6 @@ def config_set(
             typer.echo(f"Cannot connect to the server at {base_url}. Is it running?", err=True)
             raise typer.Exit(code=1)
         except httpx.HTTPStatusError as exc:
-            typer.echo(f"Error: {exc}", err=True)
+            typer.echo(f"Error: {_error_detail(exc)}", err=True)
             raise typer.Exit(code=1)
     _print_json(data)
