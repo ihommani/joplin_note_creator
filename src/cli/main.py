@@ -62,7 +62,15 @@ def process(ctx: typer.Context) -> None:
         except httpx.HTTPStatusError as exc:
             typer.echo(f"Error: {_error_detail(exc)}", err=True)
             raise typer.Exit(code=1)
-    _print_json(data)
+    processed = data.get("processed", [])
+    failed = data.get("failed", [])
+    typer.echo(f"Processed: {len(processed)}")
+    for note in processed:
+        typer.echo(f"  - {note['note_title']} ({note['instruction']})")
+    if failed:
+        typer.echo(f"\nFailed: {len(failed)}")
+        for note in failed:
+            typer.echo(f"  - {note['note_title']}: {note['reason']}")
 
 
 @notes_app.callback(invoke_without_command=True)

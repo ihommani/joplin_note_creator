@@ -50,7 +50,10 @@ def test_web_page_note_is_successfully_enriched():
     assert "fabric-model_llama3" in tag_titles
     assert "to_read" in tag_titles
     assert "fabric_summarize" not in tag_titles
-    assert result.processed == ["n-001"]
+    assert len(result.processed) == 1
+    assert result.processed[0].note_id == "n-001"
+    assert result.processed[0].note_title == "Note n-001"
+    assert result.processed[0].instruction == "summarize"
     assert result.failed == []
 
 
@@ -72,7 +75,9 @@ def test_youtube_note_is_successfully_enriched():
     tag_titles = {t.title for t in enriched.tags}
     assert "generated-with-fabric-youtube_summary" in tag_titles
     assert "fabric_youtube_summary" not in tag_titles
-    assert result.processed == ["n-001"]
+    assert len(result.processed) == 1
+    assert result.processed[0].note_id == "n-001"
+    assert result.processed[0].instruction == "youtube_summary"
 
 
 def test_failure_on_one_note_does_not_prevent_others():
@@ -97,9 +102,10 @@ def test_failure_on_one_note_does_not_prevent_others():
 
     result = processor.process_all()
 
-    assert "n-002" in result.processed
+    assert any(n.note_id == "n-002" for n in result.processed)
     assert len(result.failed) == 1
     assert result.failed[0].note_id == "n-001"
+    assert result.failed[0].note_title == "Note n-001"
     assert "Transcript unavailable" in result.failed[0].reason
     unchanged = repo.get("n-001")
     assert any(t.title == "fabric_youtube_summary" for t in unchanged.tags)
@@ -121,6 +127,7 @@ def test_llm_failure_leaves_note_unchanged_for_retry():
     assert any(t.title == "fabric_summarize" for t in unchanged.tags)
     assert result.processed == []
     assert len(result.failed) == 1
+    assert result.failed[0].note_title == "Note n-001"
     assert "LLM timeout" in result.failed[0].reason
 
 

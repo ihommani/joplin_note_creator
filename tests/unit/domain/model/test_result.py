@@ -1,6 +1,6 @@
 import pytest
 from pydantic import ValidationError
-from src.domain.model.result import LlmResult, NoteFailure, ProcessingResult
+from src.domain.model.result import LlmResult, NoteFailure, ProcessedNote, ProcessingResult
 
 
 def test_llm_result_stores_content_and_model():
@@ -14,9 +14,17 @@ def test_llm_result_requires_content():
         LlmResult(model_name="llama3")
 
 
-def test_note_failure_stores_note_id_and_reason():
-    failure = NoteFailure(note_id="n-001", reason="Transcript unavailable")
+def test_processed_note_stores_id_title_and_instruction():
+    note = ProcessedNote(note_id="n-001", note_title="My Article", instruction="summarize")
+    assert note.note_id == "n-001"
+    assert note.note_title == "My Article"
+    assert note.instruction == "summarize"
+
+
+def test_note_failure_stores_note_id_title_and_reason():
+    failure = NoteFailure(note_id="n-001", note_title="My Article", reason="Transcript unavailable")
     assert failure.note_id == "n-001"
+    assert failure.note_title == "My Article"
     assert failure.reason == "Transcript unavailable"
 
 
@@ -28,8 +36,11 @@ def test_processing_result_defaults_empty():
 
 def test_processing_result_stores_processed_and_failed():
     result = ProcessingResult(
-        processed=["n-001", "n-002"],
-        failed=[NoteFailure(note_id="n-003", reason="timeout")],
+        processed=[
+            ProcessedNote(note_id="n-001", note_title="Article", instruction="summarize"),
+            ProcessedNote(note_id="n-002", note_title="Video", instruction="youtube_summary"),
+        ],
+        failed=[NoteFailure(note_id="n-003", note_title="Broken", reason="timeout")],
     )
     assert len(result.processed) == 2
     assert len(result.failed) == 1

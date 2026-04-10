@@ -8,15 +8,24 @@ class LlmResult(BaseModel):
     model_name: str
 
 
+class ProcessedNote(BaseModel):
+    model_config = {"frozen": True}
+
+    note_id: str
+    note_title: str
+    instruction: str
+
+
 class NoteFailure(BaseModel):
     model_config = {"frozen": True}
 
     note_id: str
+    note_title: str
     reason: str
 
 
 class ProcessingResult(BaseModel):
     model_config = {"frozen": True}
 
-    processed: list[str] = []
+    processed: list[ProcessedNote] = []
     failed: list[NoteFailure] = []

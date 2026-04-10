@@ -1,5 +1,5 @@
 from src.domain.model.instruction import FABRIC_TAG_PREFIX, ProcessingInstruction
-from src.domain.model.result import NoteFailure, ProcessingResult
+from src.domain.model.result import NoteFailure, ProcessedNote, ProcessingResult
 from src.ports.content_extractor import ContentExtractor
 from src.ports.llm_runner import LlmRunner
 from src.ports.note_repository import NoteRepository
@@ -13,7 +13,7 @@ class NoteProcessor:
 
     def process_all(self) -> ProcessingResult:
         notes = self._note_repository.find_notes_by_tag_prefix(FABRIC_TAG_PREFIX)
-        processed: list[str] = []
+        processed: list[ProcessedNote] = []
         failed: list[NoteFailure] = []
         for note in notes:
             try:
@@ -27,7 +27,7 @@ class NoteProcessor:
                 self._note_repository.add_tag(note.id, f"generated-with-fabric-{instruction.instruction_name}")
                 self._note_repository.add_tag(note.id, f"fabric-model_{llm_result.model_name}")
                 self._note_repository.add_tag(note.id, "to_read")
-                processed.append(note.id)
+                processed.append(ProcessedNote(note_id=note.id, note_title=note.title, instruction=instruction.instruction_name))
             except Exception as exc:
-                failed.append(NoteFailure(note_id=note.id, reason=str(exc)))
+                failed.append(NoteFailure(note_id=note.id, note_title=note.title, reason=str(exc)))
         return ProcessingResult(processed=processed, failed=failed)

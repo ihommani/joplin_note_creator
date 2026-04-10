@@ -8,7 +8,10 @@ from src.cli.main import app
 
 runner = CliRunner()
 
-PROCESS_RESPONSE = {"processed": ["n-001"], "failed": []}
+PROCESS_RESPONSE = {
+    "processed": [{"note_id": "n-001", "note_title": "My Pending Note", "instruction": "summarize"}],
+    "failed": [],
+}
 
 PENDING_NOTES_RESPONSE = [
     {
@@ -55,11 +58,12 @@ def _mock_response(json_data, status_code=200):
     return response
 
 
-def test_process_prints_processed_count():
-    with patch("httpx.Client.request", return_value=_mock_response(PROCESS_RESPONSE)) as mock_req:
+def test_process_prints_note_title_and_instruction():
+    with patch("httpx.Client.request", return_value=_mock_response(PROCESS_RESPONSE)):
         result = runner.invoke(app, ["process"])
     assert result.exit_code == 0
-    assert "n-001" in result.output
+    assert "My Pending Note" in result.output
+    assert "summarize" in result.output
 
 
 def test_notes_pending_lists_note_titles():
