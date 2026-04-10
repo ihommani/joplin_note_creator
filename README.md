@@ -5,7 +5,7 @@ Bridges Joplin and fabric-ai. Notes tagged `fabric_<instruction>` are automatica
 **Daily flow:**
 1. Clip a URL into Joplin with a `fabric_summarize` or `fabric_youtube_summary` tag
 2. Trigger `POST /process` (via CLI, Streamlit UI, or scheduled curl)
-3. The note body is replaced with LLM-generated content; tags are updated to reflect completion
+3. The note body is enriched with LLM-generated content (preceded by the source URL); tags are updated to reflect completion
 
 ## Prerequisites
 
@@ -59,6 +59,17 @@ Set via `.env` or environment variables (prefix `APP_`):
 | `APP_JOPLIN_PORT` | `41184` | Joplin Web Clipper API port |
 | `APP_JOPLIN_TOKEN` | — | Joplin API auth token |
 | `APP_BASE_URL` | `http://localhost:8000` | API server base URL (for CLI and UI) |
+| `APP_PRESERVE_LANGUAGE` | `false` | When `true`, instructs fabric to respond in the source content's language rather than the model's default |
+
+### Language preservation
+
+When `APP_PRESERVE_LANGUAGE=true`, the app creates a fabric context file at
+`~/.config/fabric/contexts/joplin_preserve_language` on first run and passes it
+to every fabric invocation. This is particularly useful for YouTube videos in a
+non-English language where the LLM would otherwise summarise in English.
+
+The context file is only written if it does not already exist, so you can
+customise its content after the first run.
 
 ## Running tests
 
