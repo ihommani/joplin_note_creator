@@ -55,6 +55,41 @@ class TestYoutubeContentExtractor:
         with pytest.raises(ValueError, match="Cannot extract video ID"):
             extractor.extract("https://youtube.com/notavideo")
 
+    def test_removes_sliding_window_overlap_between_snippets(self):
+        """Auto-captions use a sliding window: each snippet shares words with the next."""
+        snippets = [
+            self._make_mock_snippet("Hello and welcome"),
+            self._make_mock_snippet("and welcome to this"),
+            self._make_mock_snippet("to this channel"),
+        ]
+        mock_api_instance = self._make_mock_api(snippets)
+        with patch("src.adapters.content.youtube.YouTubeTranscriptApi",
+                   return_value=mock_api_instance):
+            result = YoutubeContentExtractor().extract("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        assert result == "Hello and welcome to this channel"
+
+    def test_removes_fully_duplicate_snippet(self):
+        snippets = [
+            self._make_mock_snippet("Hello world"),
+            self._make_mock_snippet("Hello world"),
+        ]
+        mock_api_instance = self._make_mock_api(snippets)
+        with patch("src.adapters.content.youtube.YouTubeTranscriptApi",
+                   return_value=mock_api_instance):
+            result = YoutubeContentExtractor().extract("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        assert result == "Hello world"
+
+    def test_preserves_non_overlapping_snippets(self):
+        snippets = [
+            self._make_mock_snippet("Hello"),
+            self._make_mock_snippet("world"),
+        ]
+        mock_api_instance = self._make_mock_api(snippets)
+        with patch("src.adapters.content.youtube.YouTubeTranscriptApi",
+                   return_value=mock_api_instance):
+            result = YoutubeContentExtractor().extract("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        assert result == "Hello world"
+
 
 class TestWebContentExtractor:
     def test_extracts_text_from_web_page(self):
