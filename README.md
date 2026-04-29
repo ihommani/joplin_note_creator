@@ -30,7 +30,24 @@ In one terminal:
 uv run python -m src.api.main
 ```
 
+To control log verbosity, pass `--log-level`:
+```bash
+uv run python -m src.api.main --log-level debug    # full trace
+uv run python -m src.api.main --log-level info     # default
+uv run python -m src.api.main --log-level warning  # errors and warnings only
+uv run python -m src.api.main --log-level silent   # no application logs
+```
+
 API docs available at http://127.0.0.1:8000/docs
+
+### Log output
+
+| Level | What is logged |
+|---|---|
+| `debug` | Every Joplin API call (method + path, no token), extracted content length, LLM model used |
+| `info` | Processing run start/end, per-note progress, success/failure summary |
+| `warning` | Per-note failures, Joplin unreachable errors |
+| `silent` | Nothing |
 
 ## CLI usage
 
@@ -60,6 +77,7 @@ Set via `.env` or environment variables (prefix `APP_`):
 | `APP_JOPLIN_TOKEN` | — | Joplin API auth token |
 | `APP_BASE_URL` | `http://localhost:8000` | API server base URL (for CLI and UI) |
 | `APP_PRESERVE_LANGUAGE` | `false` | When `true`, instructs fabric to respond in the source content's language rather than the model's default |
+| `APP_WORKERS` | `1` | Number of notes processed in parallel. See [Parallel processing](#parallel-processing) for caveats. |
 
 ### Language preservation
 
@@ -70,6 +88,23 @@ non-English language where the LLM would otherwise summarise in English.
 
 The context file is only written if it does not already exist, so you can
 customise its content after the first run.
+
+### Parallel processing
+
+Set `APP_WORKERS` to process multiple notes concurrently:
+
+```bash
+APP_WORKERS=2 uv run python -m src.api.main
+```
+
+**Caveats to keep in mind:**
+
+| Risk | Details |
+|---|---|
+| **LLM backend saturation** | Each worker spawns a separate `fabric-ai` subprocess. With a local GPU (Ollama), concurrent processes compete for resources and may be slower overall than sequential. With cloud APIs, you will hit rate limits quickly. Tune to your backend's actual capacity. |
+| **Joplin API flooding** | Each note triggers 5–7 HTTP calls to Joplin's local Web Clipper. Keep `APP_WORKERS` ≤ 4 in practice. |
+| **Log interleaving** | At `info` level, log lines from different notes will interleave. Use the per-note correlation ID printed in brackets to filter: `grep "\[a1b2c3d4\]" server.log` |
+| **Result ordering** | Entries in the API response are in completion order, not input order. |
 
 ## Running tests
 

@@ -1,3 +1,7 @@
+import logging
+from typing import Annotated
+
+import typer
 import uvicorn
 from dependency_injector import providers
 from fastapi import FastAPI, Request
@@ -12,6 +16,10 @@ from src.api.routers import config as config_router
 from src.api.routers import notes, process
 from src.container import container
 from src.domain.model.config import AppConfig
+from src.domain.services.note_processor import NoteProcessor
+from src.logging_config import configure_logging
+
+logger = logging.getLogger("joplin_note_creator.api")
 
 
 def wire_production_container(config: AppConfig) -> None:
@@ -32,6 +40,15 @@ def wire_production_container(config: AppConfig) -> None:
     container.llm_runner.override(
         providers.Factory(FabricLlmRunner, model=config.model, preserve_language=config.preserve_language)
     )
+    container.note_processor.override(
+        providers.Factory(
+            NoteProcessor,
+            note_repository=container.note_repository,
+            content_extractor=container.content_extractor,
+            llm_runner=container.llm_runner,
+            workers=config.workers,
+        )
+    )
 
 
 def create_app() -> FastAPI:
@@ -42,6 +59,7 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(JoplinUnavailableError)
     async def joplin_unavailable_handler(request: Request, exc: JoplinUnavailableError) -> JSONResponse:
+        logger.warning("Joplin unavailable: %s", exc)
         return JSONResponse(status_code=503, content={"detail": str(exc)})
 
     return app
@@ -49,12 +67,23 @@ def create_app() -> FastAPI:
 
 app = create_app()
 
+serve_app = typer.Typer()
 
-def start() -> None:
+
+@serve_app.command()
+def start(
+    log_level: Annotated[
+        str,
+        typer.Option("--log-level", help="Log verbosity: silent, warning, info, debug"),
+    ] = "info",
+) -> None:
+    """Start the API server."""
+    configure_logging(log_level)
     config = AppConfig()
     wire_production_container(config)
+    logger.info("Starting with %d worker(s)", config.workers)
     uvicorn.run("src.api.main:app", host="127.0.0.1", port=8000, reload=False)
 
 
 if __name__ == "__main__":
-    start()
+    serve_app()

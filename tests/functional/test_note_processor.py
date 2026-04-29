@@ -23,11 +23,11 @@ def make_note(note_id: str, body: str, tag_title: str) -> Note:
     )
 
 
-def make_processor(notes, extractor_responses=None, llm_result=None, extractor_error=None, llm_error=None):
+def make_processor(notes, extractor_responses=None, llm_result=None, extractor_error=None, llm_error=None, workers=1):
     repo = InMemoryNoteRepository(notes)
     extractor = StubContentExtractor(responses=extractor_responses, error=extractor_error)
     runner = StubLlmRunner(result=llm_result, error=llm_error)
-    return NoteProcessor(note_repository=repo, content_extractor=extractor, llm_runner=runner), repo
+    return NoteProcessor(note_repository=repo, content_extractor=extractor, llm_runner=runner, workers=workers), repo
 
 
 def test_web_page_note_is_successfully_enriched():
@@ -148,3 +148,60 @@ def test_empty_repository_returns_empty_result():
 
     assert result.processed == []
     assert result.failed == []
+
+
+# --- Parallel processing (workers > 1) ---
+
+def test_parallel_processing_enriches_all_notes():
+    url_a = "https://example.com/a"
+    url_b = "https://example.com/b"
+    notes = [
+        make_note("n-001", url_a, "fabric_summarize"),
+        make_note("n-002", url_b, "fabric_summarize"),
+    ]
+    llm_result = LlmResult(content="Summary", model_name="llama3")
+    processor, repo = make_processor(
+        notes=notes,
+        extractor_responses={url_a: "Text A", url_b: "Text B"},
+        llm_result=llm_result,
+        workers=2,
+    )
+
+    result = processor.process_all()
+
+    assert len(result.processed) == 2
+    assert result.failed == []
+    processed_ids = {p.note_id for p in result.processed}
+    assert processed_ids == {"n-001", "n-002"}
+
+
+def test_parallel_processing_isolates_failures():
+    url_ok = "https://example.com/ok"
+    url_fail = "https://example.com/fail"
+    notes = [
+        make_note("n-001", url_ok, "fabric_summarize"),
+        make_note("n-002", url_fail, "fabric_summarize"),
+    ]
+    llm_result = LlmResult(content="Summary", model_name="llama3")
+
+    class FailForUrl(StubContentExtractor):
+        def extract(self, url: str) -> str:
+            if url == url_fail:
+                raise RuntimeError("unreachable")
+            return super().extract(url)
+
+    repo = InMemoryNoteRepository(notes)
+    processor = NoteProcessor(
+        note_repository=repo,
+        content_extractor=FailForUrl(responses={url_ok: "OK text"}),
+        llm_runner=StubLlmRunner(result=llm_result),
+        workers=2,
+    )
+
+    result = processor.process_all()
+
+    assert len(result.processed) == 1
+    assert len(result.failed) == 1
+    assert result.processed[0].note_id == "n-001"
+    assert result.failed[0].note_id == "n-002"
+    assert "unreachable" in result.failed[0].reason

@@ -54,3 +54,35 @@ def test_config_preserve_language_can_be_enabled(monkeypatch):
     monkeypatch.setenv("APP_PRESERVE_LANGUAGE", "true")
     config = AppConfig(_env_file=None)
     assert config.preserve_language is True
+
+
+def test_config_workers_defaults_to_1(monkeypatch):
+    monkeypatch.setenv("APP_MODEL", "llama3")
+    monkeypatch.setenv("APP_JOPLIN_TOKEN", "secret-token")
+    monkeypatch.delenv("APP_WORKERS", raising=False)
+    config = AppConfig(_env_file=None)
+    assert config.workers == 1
+
+
+def test_config_workers_can_be_set(monkeypatch):
+    monkeypatch.setenv("APP_MODEL", "llama3")
+    monkeypatch.setenv("APP_JOPLIN_TOKEN", "secret-token")
+    monkeypatch.setenv("APP_WORKERS", "4")
+    config = AppConfig(_env_file=None)
+    assert config.workers == 4
+
+
+def test_config_workers_rejects_zero(monkeypatch):
+    monkeypatch.setenv("APP_MODEL", "llama3")
+    monkeypatch.setenv("APP_JOPLIN_TOKEN", "secret-token")
+    monkeypatch.setenv("APP_WORKERS", "0")
+    with pytest.raises(ValidationError):
+        AppConfig(_env_file=None)
+
+
+def test_config_workers_rejects_negative(monkeypatch):
+    monkeypatch.setenv("APP_MODEL", "llama3")
+    monkeypatch.setenv("APP_JOPLIN_TOKEN", "secret-token")
+    monkeypatch.setenv("APP_WORKERS", "-1")
+    with pytest.raises(ValidationError):
+        AppConfig(_env_file=None)
