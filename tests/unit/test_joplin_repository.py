@@ -51,7 +51,7 @@ class TestFindNotesByTagPrefix:
     def test_finds_notes_with_matching_tag_prefix(self, mock_client_class):
         """Find notes where at least one tag starts with prefix"""
         mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        mock_client_class.return_value.__enter__.return_value = mock_client
 
         def mock_get(url, **kwargs):
             response = Mock()
@@ -114,7 +114,7 @@ class TestFindNotesByTagPrefix:
     def test_filters_tags_by_prefix(self, mock_client_class):
         """Only consider tags that match the prefix"""
         mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        mock_client_class.return_value.__enter__.return_value = mock_client
 
         def mock_get(url, **kwargs):
             response = Mock()
@@ -149,7 +149,7 @@ class TestFindNotesByTagPrefix:
     def test_handles_pagination_in_tag_fetch(self, mock_client_class):
         """Fetch all pages of tags when has_more=true"""
         mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        mock_client_class.return_value.__enter__.return_value = mock_client
 
         tags_page1 = Mock()
         tags_page1.json.return_value = {
@@ -185,7 +185,7 @@ class TestFindNotesByTagPrefix:
     def test_deduplicates_notes_from_multiple_tags(self, mock_client_class):
         """If a note matches multiple tags, include it only once"""
         mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        mock_client_class.return_value.__enter__.return_value = mock_client
 
         def mock_get(url, **kwargs):
             response = Mock()
@@ -245,7 +245,7 @@ class TestFindNotesByTagPrefix:
     def test_returns_empty_list_when_no_matching_tags(self, mock_client_class):
         """Return empty list if no tags match prefix"""
         mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        mock_client_class.return_value.__enter__.return_value = mock_client
 
         tags_response = Mock()
         tags_response.json.return_value = {
@@ -267,7 +267,7 @@ class TestFindNotesByTagPrefix:
     def test_raises_http_error_on_non_2xx_response(self, mock_client_class):
         """Raise HTTPStatusError if Joplin returns error"""
         mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        mock_client_class.return_value.__enter__.return_value = mock_client
 
         error_response = Mock(spec=httpx.Response)
         error_response.status_code = 401
@@ -285,7 +285,7 @@ class TestFindNotesByTagPrefix:
     def test_raises_joplin_unavailable_error_on_connection_refused(self, mock_client_class):
         """Raise JoplinUnavailableError with base_url context when Joplin is unreachable"""
         mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        mock_client_class.return_value.__enter__.return_value = mock_client
         mock_client.get.side_effect = httpx.ConnectError("Connection refused")
 
         repo = JoplinNoteRepository(base_url="http://localhost:41184", token="token")
@@ -299,7 +299,7 @@ class TestUpdateNoteBody:
     def test_updates_note_body(self, mock_client_class):
         """Update note body via PUT /notes/{id}"""
         mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        mock_client_class.return_value.__enter__.return_value = mock_client
 
         response = Mock()
         response.json.return_value = {"id": "note-1"}
@@ -317,7 +317,7 @@ class TestUpdateNoteBody:
     def test_raises_http_error_on_update_failure(self, mock_client_class):
         """Raise HTTPStatusError if update fails"""
         mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        mock_client_class.return_value.__enter__.return_value = mock_client
 
         error_response = Mock(spec=httpx.Response)
         error_response.status_code = 404
@@ -337,7 +337,7 @@ class TestAddTag:
     def test_adds_existing_tag_to_note(self, mock_client_class):
         """Attach existing tag to note via POST /tags/{tag_id}/notes"""
         mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        mock_client_class.return_value.__enter__.return_value = mock_client
 
         # Mock GET /tags to find existing tag
         tags_response = Mock()
@@ -367,7 +367,7 @@ class TestAddTag:
     def test_creates_new_tag_before_attaching(self, mock_client_class):
         """Create tag if it doesn't exist, then attach"""
         mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        mock_client_class.return_value.__enter__.return_value = mock_client
 
         # Mock GET /tags (tag doesn't exist)
         tags_response = Mock()
@@ -394,7 +394,7 @@ class TestAddTag:
     def test_handles_pagination_when_checking_for_existing_tag(self, mock_client_class):
         """Fetch all pages of tags to find existing tag"""
         mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        mock_client_class.return_value.__enter__.return_value = mock_client
 
         # Page 1: no match
         tags_page1 = Mock()
@@ -427,7 +427,7 @@ class TestAddTag:
     def test_raises_http_error_on_tag_creation_failure(self, mock_client_class):
         """Raise HTTPStatusError if tag creation fails"""
         mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        mock_client_class.return_value.__enter__.return_value = mock_client
 
         tags_response = Mock()
         tags_response.json.return_value = {"items": [], "has_more": False}
@@ -451,7 +451,7 @@ class TestRemoveTag:
     def test_removes_tag_from_note(self, mock_client_class):
         """Remove tag via DELETE /tags/{tag_id}/notes/{note_id}"""
         mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        mock_client_class.return_value.__enter__.return_value = mock_client
 
         response = Mock()
         mock_client.delete.return_value = response
@@ -468,7 +468,7 @@ class TestRemoveTag:
     def test_raises_http_error_on_deletion_failure(self, mock_client_class):
         """Raise HTTPStatusError if deletion fails"""
         mock_client = MagicMock()
-        mock_client_class.return_value = mock_client
+        mock_client_class.return_value.__enter__.return_value = mock_client
 
         error_response = Mock(spec=httpx.Response)
         error_response.status_code = 404

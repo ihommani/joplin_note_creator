@@ -1,4 +1,5 @@
 # src/adapters/joplin/note_repository.py
+import logging
 from datetime import datetime, timezone
 from urllib.parse import urlencode
 
@@ -6,6 +7,8 @@ import httpx
 
 from src.ports.note_repository import NoteRepository
 from src.domain.model.note import Note, Tag
+
+logger = logging.getLogger("joplin_note_creator.repository")
 
 
 class JoplinUnavailableError(Exception):
@@ -32,7 +35,6 @@ class JoplinNoteRepository(NoteRepository):
         """
         self._base_url = base_url
         self._token = token
-        self._client = httpx.Client(timeout=30.0)
 
     def find_notes_by_tag_prefix(self, prefix: str) -> list[Note]:
         """
@@ -52,26 +54,24 @@ class JoplinNoteRepository(NoteRepository):
         Returns:
             List of Note objects that have at least one matching tag
         """
-        # Step 1: Fetch all tags with pagination
-        matching_tags = self._fetch_all_tags_with_prefix(prefix)
+        with httpx.Client(timeout=30.0) as client:
+            matching_tags = self._fetch_all_tags_with_prefix(prefix, client)
 
-        if not matching_tags:
-            return []
+            if not matching_tags:
+                return []
 
-        # Step 2: Fetch notes for each matching tag, deduplicating by id
-        note_ids_seen = set()
-        notes = []
+            note_ids_seen = set()
+            notes = []
 
-        for tag in matching_tags:
-            tag_notes = self._fetch_notes_for_tag(tag["id"])
-            for note_data in tag_notes:
-                if note_data["id"] not in note_ids_seen:
-                    note_ids_seen.add(note_data["id"])
-                    # Fetch full metadata and tags for this note
-                    full_note = self._fetch_note_details(note_data["id"])
-                    notes.append(full_note)
+            for tag in matching_tags:
+                tag_notes = self._fetch_notes_for_tag(tag["id"], client)
+                for note_data in tag_notes:
+                    if note_data["id"] not in note_ids_seen:
+                        note_ids_seen.add(note_data["id"])
+                        full_note = self._fetch_note_details(note_data["id"], client)
+                        notes.append(full_note)
 
-        return notes
+            return notes
 
     def update_note_body(self, note_id: str, body: str) -> None:
         """
@@ -84,9 +84,11 @@ class JoplinNoteRepository(NoteRepository):
         Raises:
             httpx.HTTPStatusError: If the API returns an error
         """
-        url = self._build_url(f"/notes/{note_id}")
-        response = self._client.put(url, json={"body": body})
-        response.raise_for_status()
+        with httpx.Client(timeout=30.0) as client:
+            self._log_request("PUT", f"/notes/{note_id}")
+            url = self._build_url(f"/notes/{note_id}")
+            response = client.put(url, json={"body": body})
+            response.raise_for_status()
 
     def add_tag(self, note_id: str, tag_title: str) -> None:
         """
@@ -104,17 +106,16 @@ class JoplinNoteRepository(NoteRepository):
         Raises:
             httpx.HTTPStatusError: If the API returns an error
         """
-        # Step 1: Check if tag already exists (with pagination)
-        tag_id = self._find_tag_by_title(tag_title)
+        with httpx.Client(timeout=30.0) as client:
+            tag_id = self._find_tag_by_title(tag_title, client)
 
-        # Step 2: If not found, create it
-        if tag_id is None:
-            tag_id = self._create_tag(tag_title)
+            if tag_id is None:
+                tag_id = self._create_tag(tag_title, client)
 
-        # Step 3: Attach tag to note
-        url = self._build_url(f"/tags/{tag_id}/notes")
-        response = self._client.post(url, json={"id": note_id})
-        response.raise_for_status()
+            self._log_request("POST", f"/tags/{tag_id}/notes")
+            url = self._build_url(f"/tags/{tag_id}/notes")
+            response = client.post(url, json={"id": note_id})
+            response.raise_for_status()
 
     def remove_tag(self, note_id: str, tag_id: str) -> None:
         """
@@ -127,9 +128,11 @@ class JoplinNoteRepository(NoteRepository):
         Raises:
             httpx.HTTPStatusError: If the API returns an error
         """
-        url = self._build_url(f"/tags/{tag_id}/notes/{note_id}")
-        response = self._client.delete(url)
-        response.raise_for_status()
+        with httpx.Client(timeout=30.0) as client:
+            self._log_request("DELETE", f"/tags/{tag_id}/notes/{note_id}")
+            url = self._build_url(f"/tags/{tag_id}/notes/{note_id}")
+            response = client.delete(url)
+            response.raise_for_status()
 
     # Private helper methods
 
@@ -150,6 +153,10 @@ class JoplinNoteRepository(NoteRepository):
         query_string = urlencode(params)
         return f"{self._base_url}{path}?{query_string}"
 
+    def _log_request(self, method: str, path: str) -> None:
+        """Log an outgoing HTTP request at DEBUG level, omitting the auth token."""
+        logger.debug("%s %s", method, path)
+
     def _epoch_ms_to_datetime(self, epoch_ms: int) -> datetime:
         """
         Convert epoch milliseconds (Joplin format) to datetime.
@@ -162,7 +169,7 @@ class JoplinNoteRepository(NoteRepository):
         """
         return datetime.fromtimestamp(epoch_ms / 1000, tz=timezone.utc)
 
-    def _fetch_all_tags_with_prefix(self, prefix: str) -> list[dict]:
+    def _fetch_all_tags_with_prefix(self, prefix: str, client: httpx.Client) -> list[dict]:
         """
         Fetch all tags from Joplin and filter by prefix.
 
@@ -170,6 +177,7 @@ class JoplinNoteRepository(NoteRepository):
 
         Args:
             prefix: Tag prefix to filter for
+            client: Active HTTP client
 
         Returns:
             List of tag dicts: {"id": "...", "title": "..."}
@@ -179,9 +187,10 @@ class JoplinNoteRepository(NoteRepository):
 
         while True:
             params = {"page": page, "fields": "id,title"}
+            self._log_request("GET", "/tags")
             url = self._build_url("/tags", params)
             try:
-                response = self._client.get(url)
+                response = client.get(url)
             except httpx.ConnectError:
                 raise JoplinUnavailableError(self._base_url)
             response.raise_for_status()
@@ -201,7 +210,7 @@ class JoplinNoteRepository(NoteRepository):
 
         return all_tags
 
-    def _fetch_notes_for_tag(self, tag_id: str) -> list[dict]:
+    def _fetch_notes_for_tag(self, tag_id: str, client: httpx.Client) -> list[dict]:
         """
         Fetch all notes for a given tag.
 
@@ -209,6 +218,7 @@ class JoplinNoteRepository(NoteRepository):
 
         Args:
             tag_id: ID of the tag
+            client: Active HTTP client
 
         Returns:
             List of note dicts: {"id": "...", "title": "...", "body": "...", "parent_id": "..."}
@@ -218,8 +228,9 @@ class JoplinNoteRepository(NoteRepository):
 
         while True:
             params = {"page": page, "fields": "id,title,body,parent_id"}
+            self._log_request("GET", f"/tags/{tag_id}/notes")
             url = self._build_url(f"/tags/{tag_id}/notes", params)
-            response = self._client.get(url)
+            response = client.get(url)
             response.raise_for_status()
 
             data = response.json()
@@ -233,26 +244,25 @@ class JoplinNoteRepository(NoteRepository):
 
         return all_notes
 
-    def _fetch_note_details(self, note_id: str) -> Note:
+    def _fetch_note_details(self, note_id: str, client: httpx.Client) -> Note:
         """
         Fetch full details of a note including all its tags.
 
         Args:
             note_id: ID of the note
+            client: Active HTTP client
 
         Returns:
             Note domain object
         """
-        # Fetch note metadata
+        self._log_request("GET", f"/notes/{note_id}")
         url = self._build_url(f"/notes/{note_id}", {"fields": "id,title,body,parent_id,created_time,updated_time"})
-        response = self._client.get(url)
+        response = client.get(url)
         response.raise_for_status()
         note_data = response.json()
 
-        # Fetch note tags
-        tags = self._fetch_tags_for_note(note_id)
+        tags = self._fetch_tags_for_note(note_id, client)
 
-        # Build Note domain object
         return Note(
             id=note_data["id"],
             title=note_data["title"],
@@ -263,7 +273,7 @@ class JoplinNoteRepository(NoteRepository):
             updated_time=self._epoch_ms_to_datetime(note_data["updated_time"]),
         )
 
-    def _fetch_tags_for_note(self, note_id: str) -> list[Tag]:
+    def _fetch_tags_for_note(self, note_id: str, client: httpx.Client) -> list[Tag]:
         """
         Fetch all tags for a given note.
 
@@ -271,6 +281,7 @@ class JoplinNoteRepository(NoteRepository):
 
         Args:
             note_id: ID of the note
+            client: Active HTTP client
 
         Returns:
             List of Tag domain objects
@@ -280,8 +291,9 @@ class JoplinNoteRepository(NoteRepository):
 
         while True:
             params = {"page": page, "fields": "id,title"}
+            self._log_request("GET", f"/notes/{note_id}/tags")
             url = self._build_url(f"/notes/{note_id}/tags", params)
-            response = self._client.get(url)
+            response = client.get(url)
             response.raise_for_status()
 
             data = response.json()
@@ -297,7 +309,7 @@ class JoplinNoteRepository(NoteRepository):
 
         return all_tags
 
-    def _find_tag_by_title(self, title: str) -> str | None:
+    def _find_tag_by_title(self, title: str, client: httpx.Client) -> str | None:
         """
         Find a tag by title.
 
@@ -305,6 +317,7 @@ class JoplinNoteRepository(NoteRepository):
 
         Args:
             title: Title of the tag to find
+            client: Active HTTP client
 
         Returns:
             Tag ID if found, None otherwise
@@ -313,8 +326,9 @@ class JoplinNoteRepository(NoteRepository):
 
         while True:
             params = {"page": page, "fields": "id,title"}
+            self._log_request("GET", "/tags")
             url = self._build_url("/tags", params)
-            response = self._client.get(url)
+            response = client.get(url)
             response.raise_for_status()
 
             data = response.json()
@@ -331,12 +345,13 @@ class JoplinNoteRepository(NoteRepository):
 
         return None
 
-    def _create_tag(self, title: str) -> str:
+    def _create_tag(self, title: str, client: httpx.Client) -> str:
         """
         Create a new tag.
 
         Args:
             title: Title of the new tag
+            client: Active HTTP client
 
         Returns:
             ID of the created tag
@@ -344,8 +359,9 @@ class JoplinNoteRepository(NoteRepository):
         Raises:
             httpx.HTTPStatusError: If the API returns an error
         """
+        self._log_request("POST", "/tags")
         url = self._build_url("/tags")
-        response = self._client.post(url, json={"title": title})
+        response = client.post(url, json={"title": title})
         response.raise_for_status()
         data = response.json()
         return data["id"]
