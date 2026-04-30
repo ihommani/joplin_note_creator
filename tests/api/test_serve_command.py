@@ -36,8 +36,17 @@ class TestServeCommand:
 
     def test_logs_worker_count_at_startup(self, caplog):
         import logging
+        from unittest.mock import MagicMock
 
-        with patch("src.api.main.uvicorn.run"), patch("src.api.main.configure_logging"):
+        mock_config = MagicMock()
+        mock_config.workers = 1
+
+        with (
+            patch("src.api.main.uvicorn.run"),
+            patch("src.api.main.configure_logging"),
+            patch("src.api.main.AppConfig", return_value=mock_config),
+            patch("src.api.main.wire_production_container"),
+        ):
             with caplog.at_level(logging.INFO, logger="joplin_note_creator.api"):
                 runner.invoke(serve_app, [])
 
