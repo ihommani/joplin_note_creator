@@ -250,3 +250,32 @@ def test_import_command_exits_with_error_on_connection_failure(tmp_path):
         result = runner.invoke(app, ["import", str(json_file)])
 
     assert result.exit_code == 1
+
+
+def test_import_command_exits_with_error_on_bad_json_file(tmp_path):
+    bad_file = tmp_path / "bad.json"
+    bad_file.write_text("not valid json")
+
+    result = runner.invoke(app, ["import", str(bad_file)])
+
+    assert result.exit_code == 1
+
+
+def test_import_command_exits_with_error_on_http_status_error(tmp_path):
+    entries = [{"title": "My Article", "url": "https://example.com", "fabric_pattern": "summarize"}]
+    json_file = tmp_path / "notes.json"
+    json_file.write_text(json.dumps(entries))
+
+    error_response = _mock_response({}, status_code=422)
+    error_response.raise_for_status.side_effect = httpx.HTTPStatusError(
+        "Unprocessable Entity", request=MagicMock(), response=error_response
+    )
+
+    with patch("src.cli.main.httpx.Client") as mock_client_class:
+        mock_client = MagicMock()
+        mock_client_class.return_value.__enter__.return_value = mock_client
+        mock_client.request.return_value = error_response
+
+        result = runner.invoke(app, ["import", str(json_file)])
+
+    assert result.exit_code == 1
