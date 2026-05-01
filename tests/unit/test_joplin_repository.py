@@ -481,3 +481,107 @@ class TestRemoveTag:
         repo = JoplinNoteRepository(base_url="http://localhost:3333", token="test-token")
         with pytest.raises(httpx.HTTPStatusError):
             repo.remove_tag("note-1", "tag-1")
+
+
+class TestCreateNote:
+    @patch("src.adapters.joplin.note_repository.httpx.Client")
+    def test_creates_note_in_named_notebook(self, mock_client_class):
+        """Resolve folder by name, POST /notes with correct fields, return note ID"""
+        mock_client = MagicMock()
+        mock_client_class.return_value.__enter__.return_value = mock_client
+
+        folders_response = Mock()
+        folders_response.json.return_value = {
+            "items": [{"id": "folder-1", "title": "mailbox"}],
+            "has_more": False,
+        }
+        create_response = Mock()
+        create_response.json.return_value = {"id": "note-new"}
+
+        mock_client.get.return_value = folders_response
+        mock_client.post.return_value = create_response
+
+        repo = JoplinNoteRepository(base_url="http://localhost:3333", token="test-token")
+        repo.add_tag = Mock()
+
+        note_id = repo.create_note("My Article", "https://example.com", "mailbox", ["fabric_summarize"])
+
+        assert note_id == "note-new"
+        post_args = mock_client.post.call_args
+        assert post_args[1]["json"]["title"] == "My Article"
+        assert post_args[1]["json"]["body"] == "https://example.com"
+        assert post_args[1]["json"]["parent_id"] == "folder-1"
+
+    @patch("src.adapters.joplin.note_repository.httpx.Client")
+    def test_attaches_each_tag_after_creating_note(self, mock_client_class):
+        """Call add_tag for each tag_title after note creation"""
+        mock_client = MagicMock()
+        mock_client_class.return_value.__enter__.return_value = mock_client
+
+        folders_response = Mock()
+        folders_response.json.return_value = {
+            "items": [{"id": "folder-1", "title": "mailbox"}],
+            "has_more": False,
+        }
+        create_response = Mock()
+        create_response.json.return_value = {"id": "note-new"}
+
+        mock_client.get.return_value = folders_response
+        mock_client.post.return_value = create_response
+
+        repo = JoplinNoteRepository(base_url="http://localhost:3333", token="test-token")
+        repo.add_tag = Mock()
+
+        repo.create_note("My Article", "https://example.com", "mailbox", ["fabric_summarize"])
+
+        repo.add_tag.assert_called_once_with("note-new", "fabric_summarize")
+
+    @patch("src.adapters.joplin.note_repository.httpx.Client")
+    def test_raises_value_error_when_notebook_not_found(self, mock_client_class):
+        """Raise ValueError if folder name doesn't exist in Joplin"""
+        mock_client = MagicMock()
+        mock_client_class.return_value.__enter__.return_value = mock_client
+
+        folders_response = Mock()
+        folders_response.json.return_value = {
+            "items": [{"id": "folder-1", "title": "inbox"}],
+            "has_more": False,
+        }
+        mock_client.get.return_value = folders_response
+
+        repo = JoplinNoteRepository(base_url="http://localhost:3333", token="test-token")
+
+        with pytest.raises(ValueError, match="mailbox"):
+            repo.create_note("My Article", "https://example.com", "mailbox", ["fabric_summarize"])
+
+    @patch("src.adapters.joplin.note_repository.httpx.Client")
+    def test_searches_all_folder_pages(self, mock_client_class):
+        """Paginate through /folders until folder is found"""
+        mock_client = MagicMock()
+        mock_client_class.return_value.__enter__.return_value = mock_client
+
+        page1 = Mock()
+        page1.json.return_value = {
+            "items": [{"id": "folder-1", "title": "inbox"}],
+            "has_more": True,
+        }
+        page2 = Mock()
+        page2.json.return_value = {
+            "items": [{"id": "folder-2", "title": "mailbox"}],
+            "has_more": False,
+        }
+        create_response = Mock()
+        create_response.json.return_value = {"id": "note-new"}
+
+        mock_client.get.side_effect = [page1, page2]
+        mock_client.post.return_value = create_response
+
+        repo = JoplinNoteRepository(base_url="http://localhost:3333", token="test-token")
+        repo.add_tag = Mock()
+
+        note_id = repo.create_note("My Article", "https://example.com", "mailbox", ["fabric_summarize"])
+
+        assert note_id == "note-new"
+        assert mock_client.get.call_count == 2
+        post_args = mock_client.post.call_args
+        assert post_args[1]["json"]["parent_id"] == "folder-2"
