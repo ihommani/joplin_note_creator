@@ -7,6 +7,73 @@ Bridges Joplin and fabric-ai. Notes tagged `fabric_<instruction>` are automatica
 2. Trigger `POST /process` (via CLI, Streamlit UI, or scheduled curl)
 3. The note body is enriched with LLM-generated content (preceded by the source URL); tags are updated to reflect completion
 
+## Bulk import
+
+Instead of clipping URLs one-by-one in the browser, you can bulk-create notes from a JSON file. The created notes are picked up by the existing `process` flow unchanged.
+
+### JSON file format
+
+```json
+[
+  {
+    "title": "The Pragmatic Programmer — summary",
+    "url": "https://example.com/pragmatic-programmer-review",
+    "fabric_pattern": "summarize"
+  },
+  {
+    "title": "Clean Code talk",
+    "url": "https://www.youtube.com/watch?v=example",
+    "fabric_pattern": "youtube_summary",
+    "notebook": "youtube"
+  },
+  {
+    "title": "Architecture article",
+    "url": "https://example.com/hexagonal-architecture",
+    "fabric_pattern": "summarize",
+    "notebook": "reading-list"
+  }
+]
+```
+
+| Field | Required | Default | Description |
+|---|---|---|---|
+| `title` | yes | — | Note title in Joplin |
+| `url` | yes | — | URL placed in the note body for `process` to enrich |
+| `fabric_pattern` | yes | — | Fabric instruction name without the `fabric_` prefix (e.g. `summarize`, `youtube_summary`) |
+| `notebook` | no | `mailbox` | Name of the target Joplin notebook |
+
+### CLI usage
+
+```bash
+uv run joplin-note-creator import notes.json
+```
+
+### Example output
+
+All entries imported:
+```
+Created: 3
+  - The Pragmatic Programmer — summary
+  - Clean Code talk
+  - Architecture article
+```
+
+Partial failure (notebook not found, Joplin unreachable for one entry, etc.):
+```
+Created: 2
+  - The Pragmatic Programmer — summary
+  - Architecture article
+
+Failed: 1
+  - Clean Code talk: Notebook 'youtube' not found in Joplin
+```
+
+After import, run `process` as usual to enrich the notes:
+
+```bash
+uv run joplin-note-creator process
+```
+
 ## Prerequisites
 
 | Requirement | Details |
