@@ -1,6 +1,6 @@
 import pytest
 from pydantic import ValidationError
-from src.domain.model.result import LlmResult, NoteFailure, ProcessedNote, ProcessingResult
+from src.domain.model.result import CreatedNote, ImportFailure, ImportResult, LlmResult, NoteFailure, ProcessedNote, ProcessingResult
 
 
 def test_llm_result_stores_content_and_model():
@@ -45,9 +45,6 @@ def test_processing_result_stores_processed_and_failed():
     assert len(result.processed) == 2
     assert len(result.failed) == 1
     assert result.failed[0].note_id == "n-003"
-
-
-from src.domain.model.result import CreatedNote, ImportFailure, ImportResult
 
 
 def test_created_note_stores_id_and_title():
