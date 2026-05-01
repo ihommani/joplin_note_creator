@@ -1,3 +1,4 @@
+import json
 from unittest.mock import MagicMock, patch
 
 import httpx
@@ -167,3 +168,85 @@ def test_process_shows_helpful_message_when_api_server_unreachable():
         result = runner.invoke(app, ["process"])
     assert result.exit_code != 0
     assert "localhost:8000" in result.output
+
+
+IMPORT_RESPONSE = {
+    "created": [{"note_id": "n-001", "note_title": "My Article"}],
+    "failed": [],
+}
+
+IMPORT_RESPONSE_WITH_FAILURE = {
+    "created": [{"note_id": "n-001", "note_title": "My Article"}],
+    "failed": [{"note_title": "Bad Note", "url": "https://example.com/bad", "reason": "Notebook not found"}],
+}
+
+
+def test_import_command_posts_json_file_to_api(tmp_path):
+    entries = [{"title": "My Article", "url": "https://example.com", "fabric_pattern": "summarize"}]
+    json_file = tmp_path / "notes.json"
+    json_file.write_text(json.dumps(entries))
+
+    with patch("src.cli.main.httpx.Client") as mock_client_class:
+        mock_client = MagicMock()
+        mock_client_class.return_value.__enter__.return_value = mock_client
+        mock_client.request.return_value = _mock_response(IMPORT_RESPONSE)
+
+        result = runner.invoke(app, ["import", str(json_file)])
+
+    assert result.exit_code == 0
+    mock_client.request.assert_called_once()
+    call_args = mock_client.request.call_args
+    assert call_args[0][0] == "POST"
+    assert call_args[0][1] == "/import"
+
+
+def test_import_command_prints_created_summary(tmp_path):
+    entries = [{"title": "My Article", "url": "https://example.com", "fabric_pattern": "summarize"}]
+    json_file = tmp_path / "notes.json"
+    json_file.write_text(json.dumps(entries))
+
+    with patch("src.cli.main.httpx.Client") as mock_client_class:
+        mock_client = MagicMock()
+        mock_client_class.return_value.__enter__.return_value = mock_client
+        mock_client.request.return_value = _mock_response(IMPORT_RESPONSE)
+
+        result = runner.invoke(app, ["import", str(json_file)])
+
+    assert "Created: 1" in result.output
+    assert "My Article" in result.output
+
+
+def test_import_command_prints_failures(tmp_path):
+    entries = [
+        {"title": "My Article", "url": "https://example.com", "fabric_pattern": "summarize"},
+        {"title": "Bad Note", "url": "https://example.com/bad", "fabric_pattern": "summarize"},
+    ]
+    json_file = tmp_path / "notes.json"
+    json_file.write_text(json.dumps(entries))
+
+    with patch("src.cli.main.httpx.Client") as mock_client_class:
+        mock_client = MagicMock()
+        mock_client_class.return_value.__enter__.return_value = mock_client
+        mock_client.request.return_value = _mock_response(IMPORT_RESPONSE_WITH_FAILURE)
+
+        result = runner.invoke(app, ["import", str(json_file)])
+
+    assert "Created: 1" in result.output
+    assert "Failed: 1" in result.output
+    assert "Bad Note" in result.output
+    assert "Notebook not found" in result.output
+
+
+def test_import_command_exits_with_error_on_connection_failure(tmp_path):
+    entries = [{"title": "My Article", "url": "https://example.com", "fabric_pattern": "summarize"}]
+    json_file = tmp_path / "notes.json"
+    json_file.write_text(json.dumps(entries))
+
+    with patch("src.cli.main.httpx.Client") as mock_client_class:
+        mock_client = MagicMock()
+        mock_client_class.return_value.__enter__.return_value = mock_client
+        mock_client.request.side_effect = httpx.ConnectError("Connection refused")
+
+        result = runner.invoke(app, ["import", str(json_file)])
+
+    assert result.exit_code == 1

@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from typing import Annotated
 
 import httpx
@@ -162,3 +163,36 @@ def config_set(
             typer.echo(f"Error: {_error_detail(exc)}", err=True)
             raise typer.Exit(code=1)
     _print_json(data)
+
+
+@app.command("import")
+def import_notes(
+    ctx: typer.Context,
+    file: Annotated[Path, typer.Argument(help="JSON file containing note import entries")],
+) -> None:
+    """Bulk-create Joplin notes from a JSON file."""
+    base_url = ctx.obj["base_url"]
+    try:
+        entries = json.loads(file.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        typer.echo(f"Error reading {file}: {exc}", err=True)
+        raise typer.Exit(code=1)
+    with _make_client(base_url) as client:
+        try:
+            response = client.request("POST", "/import", json=entries)
+            data = _handle_request(response)
+        except httpx.ConnectError:
+            typer.echo(f"Cannot connect to the server at {base_url}. Is it running?", err=True)
+            raise typer.Exit(code=1)
+        except httpx.HTTPStatusError as exc:
+            typer.echo(f"Error: {_error_detail(exc)}", err=True)
+            raise typer.Exit(code=1)
+    created = data.get("created", [])
+    failed = data.get("failed", [])
+    typer.echo(f"Created: {len(created)}")
+    for note in created:
+        typer.echo(f"  - {note['note_title']}")
+    if failed:
+        typer.echo(f"\nFailed: {len(failed)}")
+        for note in failed:
+            typer.echo(f"  - {note['note_title']}: {note['reason']}")
