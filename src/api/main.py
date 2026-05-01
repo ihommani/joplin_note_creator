@@ -13,7 +13,7 @@ from src.adapters.content.youtube import YoutubeContentExtractor
 from src.adapters.fabric.llm_runner import FabricLlmRunner
 from src.adapters.joplin.note_repository import JoplinNoteRepository, JoplinUnavailableError
 from src.api.routers import config as config_router
-from src.api.routers import notes, process
+from src.api.routers import note_import, notes, process
 from src.container import container
 from src.domain.model.config import AppConfig
 from src.domain.services.note_processor import NoteProcessor
@@ -56,6 +56,7 @@ def create_app() -> FastAPI:
     app.include_router(process.router)
     app.include_router(notes.router)
     app.include_router(config_router.router)
+    app.include_router(note_import.router)
 
     @app.exception_handler(JoplinUnavailableError)
     async def joplin_unavailable_handler(request: Request, exc: JoplinUnavailableError) -> JSONResponse:
