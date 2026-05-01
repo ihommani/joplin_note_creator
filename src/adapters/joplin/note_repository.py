@@ -157,26 +157,15 @@ class JoplinNoteRepository(NoteRepository):
             httpx.HTTPStatusError: If the API returns an error
         """
         with httpx.Client(timeout=30.0) as client:
-            folder_id = self._find_folder_by_name(notebook_name, client)
-            if folder_id is None:
-                raise ValueError(f"Notebook not found: {notebook_name!r}")
-
+            folder_id = self._find_folder_id_by_name(notebook_name, client)
             self._log_request("POST", "/notes")
             url = self._build_url("/notes")
             response = client.post(url, json={"title": title, "body": body, "parent_id": folder_id})
             response.raise_for_status()
             note_id = response.json()["id"]
-
-            for tag_title in tag_titles:
-                tag_id = self._find_tag_by_title(tag_title, client)
-                if tag_id is None:
-                    tag_id = self._create_tag(tag_title, client)
-                self._log_request("POST", f"/tags/{tag_id}/notes")
-                attach_url = self._build_url(f"/tags/{tag_id}/notes")
-                attach_response = client.post(attach_url, json={"id": note_id})
-                attach_response.raise_for_status()
-
-            return note_id
+        for tag_title in tag_titles:
+            self.add_tag(note_id, tag_title)
+        return note_id
 
     # Private helper methods
 
@@ -410,7 +399,7 @@ class JoplinNoteRepository(NoteRepository):
         data = response.json()
         return data["id"]
 
-    def _find_folder_by_name(self, name: str, client: httpx.Client) -> str | None:
+    def _find_folder_id_by_name(self, name: str, client: httpx.Client) -> str:
         """
         Find a notebook folder by its title.
 
@@ -421,7 +410,10 @@ class JoplinNoteRepository(NoteRepository):
             client: Active HTTP client
 
         Returns:
-            Folder ID if found, None otherwise
+            Folder ID
+
+        Raises:
+            ValueError: If no folder with the given name exists
         """
         page = 1
 
@@ -433,9 +425,7 @@ class JoplinNoteRepository(NoteRepository):
             response.raise_for_status()
 
             data = response.json()
-            items = data.get("items", [])
-
-            for item in items:
+            for item in data.get("items", []):
                 if item["title"] == name:
                     return item["id"]
 
@@ -444,4 +434,4 @@ class JoplinNoteRepository(NoteRepository):
 
             page += 1
 
-        return None
+        raise ValueError(f"Notebook '{name}' not found in Joplin")
