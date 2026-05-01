@@ -134,6 +134,50 @@ class JoplinNoteRepository(NoteRepository):
             response = client.delete(url)
             response.raise_for_status()
 
+    def create_note(self, title: str, body: str, notebook_name: str, tag_titles: list[str]) -> str:
+        """
+        Create a note in a named notebook, attaching the given tags.
+
+        Implementation:
+        1. Resolve notebook_name to a folder ID via GET /folders
+        2. Create the note via POST /notes
+        3. For each tag title, find or create the tag, then attach it to the note
+
+        Args:
+            title: Note title
+            body: Note body (Markdown)
+            notebook_name: Human-readable notebook name to place the note in
+            tag_titles: List of tag titles to attach
+
+        Returns:
+            ID of the created note
+
+        Raises:
+            ValueError: If notebook_name does not match any existing folder
+            httpx.HTTPStatusError: If the API returns an error
+        """
+        with httpx.Client(timeout=30.0) as client:
+            folder_id = self._find_folder_by_name(notebook_name, client)
+            if folder_id is None:
+                raise ValueError(f"Notebook not found: {notebook_name!r}")
+
+            self._log_request("POST", "/notes")
+            url = self._build_url("/notes")
+            response = client.post(url, json={"title": title, "body": body, "parent_id": folder_id})
+            response.raise_for_status()
+            note_id = response.json()["id"]
+
+            for tag_title in tag_titles:
+                tag_id = self._find_tag_by_title(tag_title, client)
+                if tag_id is None:
+                    tag_id = self._create_tag(tag_title, client)
+                self._log_request("POST", f"/tags/{tag_id}/notes")
+                attach_url = self._build_url(f"/tags/{tag_id}/notes")
+                attach_response = client.post(attach_url, json={"id": note_id})
+                attach_response.raise_for_status()
+
+            return note_id
+
     # Private helper methods
 
     def _build_url(self, path: str, params: dict | None = None) -> str:
@@ -365,3 +409,39 @@ class JoplinNoteRepository(NoteRepository):
         response.raise_for_status()
         data = response.json()
         return data["id"]
+
+    def _find_folder_by_name(self, name: str, client: httpx.Client) -> str | None:
+        """
+        Find a notebook folder by its title.
+
+        Handles pagination automatically.
+
+        Args:
+            name: Title of the notebook to find
+            client: Active HTTP client
+
+        Returns:
+            Folder ID if found, None otherwise
+        """
+        page = 1
+
+        while True:
+            params = {"page": page, "fields": "id,title"}
+            self._log_request("GET", "/folders")
+            url = self._build_url("/folders", params)
+            response = client.get(url)
+            response.raise_for_status()
+
+            data = response.json()
+            items = data.get("items", [])
+
+            for item in items:
+                if item["title"] == name:
+                    return item["id"]
+
+            if not data.get("has_more", False):
+                break
+
+            page += 1
+
+        return None

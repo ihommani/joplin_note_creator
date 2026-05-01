@@ -14,3 +14,8 @@ class NoteRepository(ABC):
 
     @abstractmethod
     def remove_tag(self, note_id: str, tag_id: str) -> None: ...
+
+    @abstractmethod
+    def create_note(self, title: str, body: str, notebook_name: str, tag_titles: list[str]) -> str:
+        """Create a note and return its ID. Notebook resolution is an adapter detail."""
+        ...
