@@ -136,3 +136,13 @@ Per-entry failures (notebook not found, Joplin unreachable, etc.) are caught, re
 - Unit tests for `NoteImportEntry`: field defaults and validation
 - API tests for `POST /import`: mock `NoteImporter`, verify request/response contract
 - Integration tests (opt-in via `JOPLIN_INTEGRATION=1`): real Joplin instance, verify notes appear with correct tags and notebook
+
+## Documentation
+
+A new section in `README.md` covering:
+
+- Purpose: bulk-creating notes from a JSON file as an alternative to manual browser clipping
+- JSON file format with a full example showing multiple entries (mixed notebooks, mixed fabric patterns, some with explicit notebook, one using the default)
+- CLI usage: `joplin-note-creator import <file.json>`
+- Output description: what a success summary and a partial-failure summary look like
+- Cross-reference to the existing "Daily flow" and `process` command to make clear this feeds into the existing pipeline
