@@ -42,6 +42,29 @@ Instead of clipping URLs one-by-one in the browser, you can bulk-create notes fr
 | `fabric_pattern` | yes | — | Fabric instruction name without the `fabric_` prefix (e.g. `summarize`, `youtube_summary`) |
 | `notebook` | no | `mailbox` | Name of the target Joplin notebook |
 
+### Generating the JSON from a YouTube channel
+
+Use `yt-dlp` to list all videos from a channel, then let an LLM convert the output into the JSON format above:
+
+```bash
+yt-dlp --flat-playlist --print title --print url CHANNEL_URL
+```
+
+This prints alternating lines of title and URL, one video per pair, e.g.:
+
+```
+My first video
+https://www.youtube.com/watch?v=abc123
+My second video
+https://www.youtube.com/watch?v=def456
+```
+
+Paste that output into an LLM with a prompt such as:
+
+> Convert this list of alternating title/URL lines into a JSON array where each object has `"title"`, `"url"`, `"fabric_pattern": "youtube_summary"`, and `"notebook": "my-notebook"`.
+
+Save the result to a `.json` file and import it with the CLI command below.
+
 ### CLI usage
 
 ```bash
