@@ -93,3 +93,37 @@ def test_empty_list_returns_empty_result():
     result = importer.import_all([])
     assert result.created == []
     assert result.failed == []
+
+
+def test_custom_tags_are_applied_alongside_fabric_tag():
+    importer, repo = make_importer()
+    entry = NoteImportEntry(
+        title="My Article",
+        url="https://example.com",
+        fabric_pattern="summarize",
+        tags=["kubernetes", "networking"],
+    )
+
+    result = importer.import_all([entry])
+
+    note = repo.get(result.created[0].note_id)
+    tag_titles = {t.title for t in note.tags}
+    assert "fabric_summarize" in tag_titles
+    assert "kubernetes" in tag_titles
+    assert "networking" in tag_titles
+
+
+def test_empty_tags_list_does_not_affect_fabric_tag():
+    importer, repo = make_importer()
+    entry = NoteImportEntry(
+        title="My Article",
+        url="https://example.com",
+        fabric_pattern="summarize",
+        tags=[],
+    )
+
+    result = importer.import_all([entry])
+
+    note = repo.get(result.created[0].note_id)
+    tag_titles = {t.title for t in note.tags}
+    assert tag_titles == {"fabric_summarize"}
