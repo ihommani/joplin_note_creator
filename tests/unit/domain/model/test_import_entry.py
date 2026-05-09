@@ -34,3 +34,18 @@ def test_import_entry_requires_url():
 def test_import_entry_requires_fabric_pattern():
     with pytest.raises(ValidationError):
         NoteImportEntry(title="My Article", url="https://example.com")
+
+
+def test_import_entry_defaults_tags_to_empty_list():
+    entry = NoteImportEntry(title="My Article", url="https://example.com", fabric_pattern="summarize")
+    assert entry.tags == []
+
+
+def test_import_entry_stores_tags():
+    entry = NoteImportEntry(
+        title="My Article",
+        url="https://example.com",
+        fabric_pattern="summarize",
+        tags=["kubernetes", "networking"],
+    )
+    assert entry.tags == ["kubernetes", "networking"]

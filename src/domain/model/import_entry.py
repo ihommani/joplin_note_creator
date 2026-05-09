@@ -8,3 +8,4 @@ class NoteImportEntry(BaseModel):
     url: str
     fabric_pattern: str
     notebook: str = "mailbox"
+    tags: list[str] = []
