@@ -9,11 +9,13 @@ def test_import_entry_stores_all_fields():
         url="https://example.com/article",
         fabric_pattern="summarize",
         notebook="inbox",
+        tags=["kubernetes", "networking"],
     )
     assert entry.title == "My Article"
     assert entry.url == "https://example.com/article"
     assert entry.fabric_pattern == "summarize"
     assert entry.notebook == "inbox"
+    assert entry.tags == ["kubernetes", "networking"]
 
 
 def test_import_entry_defaults_notebook_to_mailbox():
