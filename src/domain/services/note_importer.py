@@ -29,7 +29,7 @@ class NoteImporter:
         self, entry: NoteImportEntry
     ) -> tuple[CreatedNote | None, ImportFailure | None]:
         try:
-            tag_titles = [f"{FABRIC_TAG_PREFIX}{entry.fabric_pattern}"] + list(entry.tags)
+            tag_titles = [f"{FABRIC_TAG_PREFIX}{entry.fabric_pattern}"] + entry.tags
             note_id = self._note_repository.create_note(
                 entry.title, entry.url, entry.notebook, tag_titles
             )

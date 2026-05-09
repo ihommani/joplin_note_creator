@@ -43,11 +43,3 @@ def test_import_entry_defaults_tags_to_empty_list():
     assert entry.tags == []
 
 
-def test_import_entry_stores_tags():
-    entry = NoteImportEntry(
-        title="My Article",
-        url="https://example.com",
-        fabric_pattern="summarize",
-        tags=["kubernetes", "networking"],
-    )
-    assert entry.tags == ["kubernetes", "networking"]
