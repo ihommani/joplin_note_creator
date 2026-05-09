@@ -30,7 +30,8 @@ Instead of clipping URLs one-by-one in the browser, you can bulk-create notes fr
     "title": "Architecture article",
     "url": "https://example.com/hexagonal-architecture",
     "fabric_pattern": "summarize",
-    "notebook": "reading-list"
+    "notebook": "reading-list",
+    "tags": ["architecture", "reading"]
   }
 ]
 ```
@@ -41,6 +42,7 @@ Instead of clipping URLs one-by-one in the browser, you can bulk-create notes fr
 | `url` | yes | — | URL placed in the note body for `process` to enrich |
 | `fabric_pattern` | yes | — | Fabric instruction name without the `fabric_` prefix (e.g. `summarize`, `youtube_summary`) |
 | `notebook` | no | `mailbox` | Name of the target Joplin notebook |
+| `tags` | no | `[]` | Additional Joplin tags to apply alongside the `fabric_<pattern>` tag |
 
 ### Generating the JSON from a YouTube channel
 
