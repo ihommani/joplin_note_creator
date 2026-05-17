@@ -86,3 +86,19 @@ def test_config_workers_rejects_negative(monkeypatch):
     monkeypatch.setenv("APP_WORKERS", "-1")
     with pytest.raises(ValidationError):
         AppConfig(_env_file=None)
+
+
+def test_patreon_cookies_browser_defaults_to_none(monkeypatch):
+    monkeypatch.setenv("APP_MODEL", "llama3")
+    monkeypatch.setenv("APP_JOPLIN_TOKEN", "secret-token")
+    monkeypatch.delenv("APP_PATREON_COOKIES_BROWSER", raising=False)
+    config = AppConfig(_env_file=None)
+    assert config.patreon_cookies_browser is None
+
+
+def test_patreon_cookies_browser_reads_from_env(monkeypatch):
+    monkeypatch.setenv("APP_MODEL", "llama3")
+    monkeypatch.setenv("APP_JOPLIN_TOKEN", "secret-token")
+    monkeypatch.setenv("APP_PATREON_COOKIES_BROWSER", "brave")
+    config = AppConfig(_env_file=None)
+    assert config.patreon_cookies_browser == "brave"

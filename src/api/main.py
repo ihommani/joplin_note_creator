@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from src.adapters.content.composite import CompositeContentExtractor
+from src.adapters.content.patreon import PatreonContentExtractor
 from src.adapters.content.web import WebContentExtractor
 from src.adapters.content.youtube import YoutubeContentExtractor
 from src.adapters.fabric.llm_runner import FabricLlmRunner
@@ -30,11 +31,17 @@ def wire_production_container(config: AppConfig) -> None:
             token=config.joplin_token,
         )
     )
+    patreon_extractor = (
+        PatreonContentExtractor(config.patreon_cookies_browser)
+        if config.patreon_cookies_browser
+        else None
+    )
     container.content_extractor.override(
         providers.Singleton(
             CompositeContentExtractor,
             youtube_extractor=YoutubeContentExtractor(),
             web_extractor=WebContentExtractor(),
+            patreon_extractor=patreon_extractor,
         )
     )
     container.llm_runner.override(

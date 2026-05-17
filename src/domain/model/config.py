@@ -10,3 +10,4 @@ class AppConfig(BaseSettings):
     joplin_token: str
     preserve_language: bool = False
     workers: int = Field(default=1, ge=1)
+    patreon_cookies_browser: str | None = None
