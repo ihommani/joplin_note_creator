@@ -1,5 +1,6 @@
+import os
 import re
-import urllib.request
+import tempfile
 from pathlib import Path
 
 import yt_dlp
@@ -19,53 +20,37 @@ class PatreonContentExtractor(ContentExtractor):
         self._browser = browser
 
     def extract(self, url: str) -> str:
-        info = self._fetch_info(url)
-        subtitle_url = self._pick_subtitle_url(info, url)
-        vtt_content = self._fetch_vtt(subtitle_url)
+        vtt_content = self._download_subtitle(url)
         return self._parse_vtt(vtt_content)
 
-    def _fetch_info(self, url: str) -> dict:
+    def _download_subtitle(self, url: str) -> str:
         profile = self._detect_flatpak_profile(self._browser)
         cookies = (self._browser, profile) if profile else (self._browser,)
-        opts = {
-            "cookiesfrombrowser": cookies,
-            "quiet": True,
-            "no_warnings": True,
-            "skip_download": True,
-        }
-        try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                return ydl.extract_info(url, download=False)
-        except Exception as exc:
-            raise RuntimeError(f"Failed to extract Patreon info: {exc}") from exc
+        with tempfile.TemporaryDirectory() as tmpdir:
+            opts = {
+                "cookiesfrombrowser": cookies,
+                "quiet": True,
+                "no_warnings": True,
+                "skip_download": True,
+                "writesubtitles": True,
+                "writeautomaticsub": True,
+                "subtitlesformat": "vtt",
+                "outtmpl": os.path.join(tmpdir, "sub"),
+            }
+            try:
+                with yt_dlp.YoutubeDL(opts) as ydl:
+                    ydl.download([url])
+            except Exception as exc:
+                raise RuntimeError(f"Failed to extract Patreon info: {exc}") from exc
+            vtt_files = list(Path(tmpdir).glob("*.vtt"))
+            if not vtt_files:
+                raise RuntimeError(f"No subtitles available for {url}")
+            return vtt_files[0].read_text(encoding="utf-8")
 
     @staticmethod
     def _detect_flatpak_profile(browser: str) -> str | None:
         path = _FLATPAK_PROFILES.get(browser)
         return str(path) if path and path.exists() else None
-
-    @staticmethod
-    def _fetch_vtt(subtitle_url: str) -> str:
-        try:
-            with urllib.request.urlopen(subtitle_url) as response:
-                return response.read().decode("utf-8")
-        except Exception as exc:
-            raise RuntimeError(f"Failed to fetch subtitle: {exc}") from exc
-
-    @staticmethod
-    def _pick_subtitle_url(info: dict, url: str) -> str:
-        for source in ("subtitles", "automatic_captions"):
-            tracks = info.get(source) or {}
-            if not tracks:
-                continue
-            lang = next(iter(tracks))
-            formats = tracks[lang]
-            for fmt in formats:
-                if fmt.get("ext") == "vtt":
-                    return fmt["url"]
-            if formats:
-                return formats[0]["url"]
-        raise RuntimeError(f"No subtitles available for {url}")
 
     @staticmethod
     def _parse_vtt(content: str) -> str:
