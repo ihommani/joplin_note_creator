@@ -1,9 +1,17 @@
 import re
 import urllib.request
+from pathlib import Path
 
 import yt_dlp
 
 from src.ports.content_extractor import ContentExtractor
+
+# Flatpak installs browsers under ~/.var/app/<app-id>/config instead of ~/.config
+_FLATPAK_PROFILES: dict[str, Path] = {
+    "brave": Path.home() / ".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser",
+    "chrome": Path.home() / ".var/app/com.google.Chrome/config/google-chrome",
+    "chromium": Path.home() / ".var/app/org.chromium.Chromium/config/chromium",
+}
 
 
 class PatreonContentExtractor(ContentExtractor):
@@ -17,8 +25,10 @@ class PatreonContentExtractor(ContentExtractor):
         return self._parse_vtt(vtt_content)
 
     def _fetch_info(self, url: str) -> dict:
+        profile = self._detect_flatpak_profile(self._browser)
+        cookies = (self._browser, profile) if profile else (self._browser,)
         opts = {
-            "cookiesfrombrowser": (self._browser,),
+            "cookiesfrombrowser": cookies,
             "quiet": True,
             "no_warnings": True,
             "skip_download": True,
@@ -28,6 +38,11 @@ class PatreonContentExtractor(ContentExtractor):
                 return ydl.extract_info(url, download=False)
         except Exception as exc:
             raise RuntimeError(f"Failed to extract Patreon info: {exc}") from exc
+
+    @staticmethod
+    def _detect_flatpak_profile(browser: str) -> str | None:
+        path = _FLATPAK_PROFILES.get(browser)
+        return str(path) if path and path.exists() else None
 
     @staticmethod
     def _fetch_vtt(subtitle_url: str) -> str:

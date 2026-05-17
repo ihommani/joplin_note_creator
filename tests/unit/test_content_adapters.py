@@ -356,3 +356,21 @@ class TestPatreonContentExtractor:
             extractor = PatreonContentExtractor("brave")
             with pytest.raises(RuntimeError, match="Failed to fetch subtitle"):
                 extractor.extract("https://www.patreon.com/posts/123")
+
+    def test_detect_flatpak_profile_returns_none_for_unknown_browser(self):
+        result = PatreonContentExtractor._detect_flatpak_profile("safari")
+        assert result is None
+
+    def test_detect_flatpak_profile_returns_none_when_path_missing(self):
+        with patch("src.adapters.content.patreon._FLATPAK_PROFILES",
+                   {"brave": MagicMock(exists=MagicMock(return_value=False))}):
+            result = PatreonContentExtractor._detect_flatpak_profile("brave")
+        assert result is None
+
+    def test_detect_flatpak_profile_returns_path_string_when_exists(self):
+        fake_path = MagicMock()
+        fake_path.exists.return_value = True
+        fake_path.__str__ = MagicMock(return_value="/home/user/.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser")
+        with patch("src.adapters.content.patreon._FLATPAK_PROFILES", {"brave": fake_path}):
+            result = PatreonContentExtractor._detect_flatpak_profile("brave")
+        assert result == "/home/user/.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser"
