@@ -159,6 +159,54 @@ class TestCompositeContentExtractor:
         assert result == "Article text"
 
 
+class TestCompositeContentExtractorWithPatreon:
+    def test_routes_patreon_com_to_patreon_extractor(self):
+        youtube_ext = MagicMock()
+        web_ext = MagicMock()
+        patreon_ext = MagicMock()
+        patreon_ext.extract.return_value = "Patreon transcript"
+
+        extractor = CompositeContentExtractor(
+            youtube_extractor=youtube_ext,
+            web_extractor=web_ext,
+            patreon_extractor=patreon_ext,
+        )
+        result = extractor.extract("https://www.patreon.com/posts/123")
+
+        patreon_ext.extract.assert_called_once_with("https://www.patreon.com/posts/123")
+        youtube_ext.extract.assert_not_called()
+        web_ext.extract.assert_not_called()
+        assert result == "Patreon transcript"
+
+    def test_routes_bare_patreon_com_to_patreon_extractor(self):
+        youtube_ext = MagicMock()
+        web_ext = MagicMock()
+        patreon_ext = MagicMock()
+        patreon_ext.extract.return_value = "Patreon transcript"
+
+        extractor = CompositeContentExtractor(
+            youtube_extractor=youtube_ext,
+            web_extractor=web_ext,
+            patreon_extractor=patreon_ext,
+        )
+        extractor.extract("https://patreon.com/posts/123")
+        patreon_ext.extract.assert_called_once()
+
+    def test_falls_back_to_web_when_patreon_extractor_absent(self):
+        youtube_ext = MagicMock()
+        web_ext = MagicMock()
+        web_ext.extract.return_value = "Web content"
+
+        extractor = CompositeContentExtractor(
+            youtube_extractor=youtube_ext,
+            web_extractor=web_ext,
+        )
+        result = extractor.extract("https://www.patreon.com/posts/123")
+
+        web_ext.extract.assert_called_once_with("https://www.patreon.com/posts/123")
+        assert result == "Web content"
+
+
 class TestPatreonContentExtractor:
     def test_parse_vtt_strips_webvtt_header(self):
         vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nHello.\n"
