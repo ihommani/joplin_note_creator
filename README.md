@@ -99,6 +99,32 @@ After import, run `process` as usual to enrich the notes:
 uv run joplin-note-creator process
 ```
 
+## Patreon videos
+
+Patreon videos with captions are supported via [yt-dlp](https://github.com/yt-dlp/yt-dlp). Authentication uses your browser's live cookie store — no manual export needed.
+
+### Setup
+
+1. Log in to Patreon in your browser.
+2. Set `APP_PATREON_COOKIES_BROWSER` in `.env` to your browser name:
+
+```
+APP_PATREON_COOKIES_BROWSER=brave
+```
+
+Supported values match yt-dlp's `--cookies-from-browser` argument: `brave`, `firefox`, `chrome`, `chromium`, `edge`, `safari`.
+
+3. Use the `youtube_summary` fabric pattern — it works with timestamped transcripts from both YouTube and Patreon:
+
+```bash
+uv run joplin-note-creator process
+```
+
+### Caveats
+
+- The video must have captions (manually uploaded or auto-generated). Videos without captions will fail with `No subtitles available`.
+- yt-dlp reads cookies from the browser profile on disk. The browser does not need to be running, but you must be logged in to Patreon in that browser.
+
 ## Prerequisites
 
 | Requirement | Details |
@@ -170,6 +196,7 @@ Set via `.env` or environment variables (prefix `APP_`):
 | `APP_BASE_URL` | `http://localhost:8000` | API server base URL (for CLI and UI) |
 | `APP_PRESERVE_LANGUAGE` | `false` | When `true`, instructs fabric to respond in the source content's language rather than the model's default |
 | `APP_WORKERS` | `1` | Number of notes processed in parallel. See [Parallel processing](#parallel-processing) for caveats. |
+| `APP_PATREON_COOKIES_BROWSER` | — | Browser for Patreon cookie auth (e.g. `brave`, `firefox`, `chrome`). Patreon extraction is disabled when unset. |
 
 ### Language preservation
 
