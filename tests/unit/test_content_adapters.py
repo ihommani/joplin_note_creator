@@ -4,6 +4,7 @@ from unittest.mock import patch, MagicMock
 from src.adapters.content.youtube import YoutubeContentExtractor
 from src.adapters.content.web import WebContentExtractor
 from src.adapters.content.composite import CompositeContentExtractor
+from src.adapters.content.patreon import PatreonContentExtractor
 
 
 class TestYoutubeContentExtractor:
@@ -156,3 +157,60 @@ class TestCompositeContentExtractor:
         web_ext.extract.assert_called_once_with("https://example.com/article")
         youtube_ext.extract.assert_not_called()
         assert result == "Article text"
+
+
+class TestPatreonContentExtractor:
+    def test_parse_vtt_strips_webvtt_header(self):
+        vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nHello.\n"
+        result = PatreonContentExtractor._parse_vtt(vtt)
+        assert "WEBVTT" not in result
+
+    def test_parse_vtt_preserves_timestamp_lines(self):
+        vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nHello.\n"
+        result = PatreonContentExtractor._parse_vtt(vtt)
+        assert "00:00:01.000 --> 00:00:04.000" in result
+
+    def test_parse_vtt_strips_html_markup_from_text(self):
+        vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\n<c>Hello</c>, <b>world</b>.\n"
+        result = PatreonContentExtractor._parse_vtt(vtt)
+        assert "Hello, world." in result
+        assert "<c>" not in result
+        assert "<b>" not in result
+
+    def test_parse_vtt_removes_consecutive_duplicate_text(self):
+        vtt = (
+            "WEBVTT\n\n"
+            "00:00:01.000 --> 00:00:04.000\nHello there.\n\n"
+            "00:00:04.000 --> 00:00:07.000\nHello there.\n\n"
+            "00:00:07.000 --> 00:00:10.000\nNew content.\n"
+        )
+        result = PatreonContentExtractor._parse_vtt(vtt)
+        assert result.count("Hello there.") == 1
+        assert "00:00:07.000 --> 00:00:10.000" in result
+
+    def test_parse_vtt_drops_timestamp_of_duplicate_cue(self):
+        vtt = (
+            "WEBVTT\n\n"
+            "00:00:01.000 --> 00:00:04.000\nHello there.\n\n"
+            "00:00:04.000 --> 00:00:07.000\nHello there.\n\n"
+            "00:00:07.000 --> 00:00:10.000\nNew content.\n"
+        )
+        result = PatreonContentExtractor._parse_vtt(vtt)
+        assert "00:00:04.000 --> 00:00:07.000" not in result
+
+    def test_parse_vtt_returns_empty_string_for_empty_input(self):
+        assert PatreonContentExtractor._parse_vtt("") == ""
+
+    def test_parse_vtt_interleaves_timestamps_and_text(self):
+        vtt = (
+            "WEBVTT\n\n"
+            "00:00:01.000 --> 00:00:04.000\nFirst line.\n\n"
+            "00:00:04.000 --> 00:00:07.000\nSecond line.\n"
+        )
+        result = PatreonContentExtractor._parse_vtt(vtt)
+        assert result == (
+            "00:00:01.000 --> 00:00:04.000\n"
+            "First line.\n"
+            "00:00:04.000 --> 00:00:07.000\n"
+            "Second line."
+        )
