@@ -1,4 +1,7 @@
 import re
+import urllib.request
+
+import yt_dlp
 
 from src.ports.content_extractor import ContentExtractor
 
@@ -8,7 +11,31 @@ class PatreonContentExtractor(ContentExtractor):
         self._browser = browser
 
     def extract(self, url: str) -> str:
-        raise NotImplementedError
+        info = self._fetch_info(url)
+        subtitle_url = self._pick_subtitle_url(info, url)
+        vtt_content = self._fetch_vtt(subtitle_url)
+        return self._parse_vtt(vtt_content)
+
+    def _fetch_info(self, url: str) -> dict:
+        opts = {
+            "cookiesfrombrowser": (self._browser,),
+            "quiet": True,
+            "no_warnings": True,
+            "skip_download": True,
+        }
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                return ydl.extract_info(url, download=False)
+        except Exception as exc:
+            raise RuntimeError(f"Failed to extract Patreon info: {exc}") from exc
+
+    @staticmethod
+    def _fetch_vtt(subtitle_url: str) -> str:
+        try:
+            with urllib.request.urlopen(subtitle_url) as response:
+                return response.read().decode("utf-8")
+        except Exception as exc:
+            raise RuntimeError(f"Failed to fetch subtitle: {exc}") from exc
 
     @staticmethod
     def _pick_subtitle_url(info: dict, url: str) -> str:

@@ -252,3 +252,59 @@ class TestPatreonContentExtractor:
     def test_pick_subtitle_url_raises_when_keys_missing(self):
         with pytest.raises(RuntimeError, match="No subtitles available"):
             PatreonContentExtractor._pick_subtitle_url({}, "https://patreon.com/posts/1")
+
+    def _make_ydl_mock(self, info: dict):
+        mock_ydl = MagicMock()
+        mock_ydl.__enter__ = MagicMock(return_value=mock_ydl)
+        mock_ydl.__exit__ = MagicMock(return_value=False)
+        mock_ydl.extract_info.return_value = info
+        return mock_ydl
+
+    def _make_urlopen_mock(self, content: str):
+        mock_response = MagicMock()
+        mock_response.__enter__ = MagicMock(return_value=mock_response)
+        mock_response.__exit__ = MagicMock(return_value=False)
+        mock_response.read.return_value = content.encode("utf-8")
+        return mock_response
+
+    def test_extract_returns_parsed_transcript(self):
+        info = {
+            "subtitles": {"en": [{"ext": "vtt", "url": "https://sub.vtt"}]},
+            "automatic_captions": {},
+        }
+        vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nHello world.\n"
+        mock_ydl = self._make_ydl_mock(info)
+        mock_response = self._make_urlopen_mock(vtt)
+
+        with patch("src.adapters.content.patreon.yt_dlp.YoutubeDL", return_value=mock_ydl), \
+             patch("src.adapters.content.patreon.urllib.request.urlopen", return_value=mock_response):
+            extractor = PatreonContentExtractor("brave")
+            result = extractor.extract("https://www.patreon.com/posts/123")
+
+        assert "Hello world." in result
+        assert "00:00:01.000 --> 00:00:04.000" in result
+
+    def test_extract_raises_on_ydl_failure(self):
+        mock_ydl = MagicMock()
+        mock_ydl.__enter__ = MagicMock(return_value=mock_ydl)
+        mock_ydl.__exit__ = MagicMock(return_value=False)
+        mock_ydl.extract_info.side_effect = Exception("auth failed")
+
+        with patch("src.adapters.content.patreon.yt_dlp.YoutubeDL", return_value=mock_ydl):
+            extractor = PatreonContentExtractor("brave")
+            with pytest.raises(RuntimeError, match="Failed to extract Patreon info"):
+                extractor.extract("https://www.patreon.com/posts/123")
+
+    def test_extract_raises_on_fetch_failure(self):
+        info = {
+            "subtitles": {"en": [{"ext": "vtt", "url": "https://sub.vtt"}]},
+            "automatic_captions": {},
+        }
+        mock_ydl = self._make_ydl_mock(info)
+
+        with patch("src.adapters.content.patreon.yt_dlp.YoutubeDL", return_value=mock_ydl), \
+             patch("src.adapters.content.patreon.urllib.request.urlopen",
+                   side_effect=Exception("network error")):
+            extractor = PatreonContentExtractor("brave")
+            with pytest.raises(RuntimeError, match="Failed to fetch subtitle"):
+                extractor.extract("https://www.patreon.com/posts/123")
