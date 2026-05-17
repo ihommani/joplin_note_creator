@@ -4,16 +4,23 @@ import pytest
 
 
 def pytest_configure(config):
-    """Register the integration marker."""
     config.addinivalue_line(
         "markers", "integration: requires real external services (like Joplin)"
+    )
+    config.addinivalue_line(
+        "markers", "patreon_integration: requires Patreon auth and PATREON_TEST_URL"
     )
 
 
 def pytest_collection_modifyitems(config, items):
-    """Skip integration tests unless JOPLIN_INTEGRATION env var is set."""
     if os.environ.get("JOPLIN_INTEGRATION") != "1":
         skip_integration = pytest.mark.skip(reason="Set JOPLIN_INTEGRATION=1 to run")
         for item in items:
-            if "integration" in item.keywords:
+            if "integration" in item.keywords and "patreon_integration" not in item.keywords:
                 item.add_marker(skip_integration)
+
+    if os.environ.get("PATREON_INTEGRATION") != "1":
+        skip_patreon = pytest.mark.skip(reason="Set PATREON_INTEGRATION=1 to run")
+        for item in items:
+            if "patreon_integration" in item.keywords:
+                item.add_marker(skip_patreon)
