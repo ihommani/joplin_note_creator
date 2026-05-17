@@ -214,3 +214,41 @@ class TestPatreonContentExtractor:
             "00:00:04.000 --> 00:00:07.000\n"
             "Second line."
         )
+
+    def test_pick_subtitle_url_prefers_manual_over_auto_captions(self):
+        info = {
+            "subtitles": {"en": [{"ext": "vtt", "url": "https://manual.vtt"}]},
+            "automatic_captions": {"en": [{"ext": "vtt", "url": "https://auto.vtt"}]},
+        }
+        url = PatreonContentExtractor._pick_subtitle_url(info, "https://patreon.com/posts/1")
+        assert url == "https://manual.vtt"
+
+    def test_pick_subtitle_url_falls_back_to_auto_captions(self):
+        info = {
+            "subtitles": {},
+            "automatic_captions": {"en": [{"ext": "vtt", "url": "https://auto.vtt"}]},
+        }
+        url = PatreonContentExtractor._pick_subtitle_url(info, "https://patreon.com/posts/1")
+        assert url == "https://auto.vtt"
+
+    def test_pick_subtitle_url_prefers_vtt_format(self):
+        info = {
+            "subtitles": {
+                "en": [
+                    {"ext": "ttml", "url": "https://sub.ttml"},
+                    {"ext": "vtt", "url": "https://sub.vtt"},
+                ]
+            },
+            "automatic_captions": {},
+        }
+        url = PatreonContentExtractor._pick_subtitle_url(info, "https://patreon.com/posts/1")
+        assert url == "https://sub.vtt"
+
+    def test_pick_subtitle_url_raises_when_no_subtitles(self):
+        info = {"subtitles": {}, "automatic_captions": {}}
+        with pytest.raises(RuntimeError, match="No subtitles available"):
+            PatreonContentExtractor._pick_subtitle_url(info, "https://patreon.com/posts/1")
+
+    def test_pick_subtitle_url_raises_when_keys_missing(self):
+        with pytest.raises(RuntimeError, match="No subtitles available"):
+            PatreonContentExtractor._pick_subtitle_url({}, "https://patreon.com/posts/1")

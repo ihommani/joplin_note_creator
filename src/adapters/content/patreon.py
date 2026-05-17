@@ -11,6 +11,21 @@ class PatreonContentExtractor(ContentExtractor):
         raise NotImplementedError
 
     @staticmethod
+    def _pick_subtitle_url(info: dict, url: str) -> str:
+        for source in ("subtitles", "automatic_captions"):
+            tracks = info.get(source) or {}
+            if not tracks:
+                continue
+            lang = next(iter(tracks))
+            formats = tracks[lang]
+            for fmt in formats:
+                if fmt.get("ext") == "vtt":
+                    return fmt["url"]
+            if formats:
+                return formats[0]["url"]
+        raise RuntimeError(f"No subtitles available for {url}")
+
+    @staticmethod
     def _parse_vtt(content: str) -> str:
         result = []
         current_timestamp = None
