@@ -46,24 +46,28 @@ Instead of clipping URLs one-by-one in the browser, you can bulk-create notes fr
 
 ### Generating the JSON from a YouTube channel
 
-Use `yt-dlp` to list all videos from a channel, then let an LLM convert the output into the JSON format above:
+Use `fetch_channel_videos.py` to list all videos from a public YouTube channel into a plain-text file:
 
 ```bash
-yt-dlp --flat-playlist --print title --print url CHANNEL_URL
+uv run fetch_channel_videos.py https://www.youtube.com/@PasseScience/videos
+# → writes PasseScience_videos.txt
+
+uv run fetch_channel_videos.py CHANNEL_URL output.txt   # custom output path
 ```
 
-This prints alternating lines of title and URL, one video per pair, e.g.:
+Output format — one block per video:
 
 ```
-My first video
-https://www.youtube.com/watch?v=abc123
-My second video
-https://www.youtube.com/watch?v=def456
+Video title
+https://www.youtube.com/watch?v=xxxxx
+
+Video title
+https://www.youtube.com/watch?v=yyyyy
 ```
 
-Paste that output into an LLM with a prompt such as:
+Then let an LLM convert that file into the JSON format above with a prompt such as:
 
-> Convert this list of alternating title/URL lines into a JSON array where each object has `"title"`, `"url"`, `"fabric_pattern": "youtube_summary"`, and `"notebook": "my-notebook"`.
+> Convert this list of title/URL pairs into a JSON array where each object has `"title"`, `"url"`, `"fabric_pattern": "youtube_summary"`, and `"notebook": "my-notebook"`.
 
 Save the result to a `.json` file and import it with the CLI command below.
 
